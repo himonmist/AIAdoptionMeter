@@ -1,0 +1,26 @@
+<%
+  const gv = Math.max(0, Math.min(100, Number(value) || 0));
+  const gid = 'g' + Math.random().toString(36).slice(2, 8);
+  const L = 314.16;
+  const ang = Math.PI * (1 - gv / 100);
+  const nx = 120 + 78 * Math.cos(ang), ny = 120 - 78 * Math.sin(ang);
+%>
+<div class="gauge <%= typeof size !== 'undefined' ? size : '' %>" style="max-width:<%= typeof width !== 'undefined' ? width : 320 %>px">
+  <svg viewBox="0 0 240 140" role="img" aria-label="<%= typeof caption !== 'undefined' ? caption : 'Score' %>: <%= gv %> out of 100">
+    <defs>
+      <linearGradient id="<%= gid %>" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0%" stop-color="#f87171"/><stop offset="35%" stop-color="#fbbf24"/><stop offset="65%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#a78bfa"/>
+      </linearGradient>
+    </defs>
+    <path class="g-track" d="M20 120 A100 100 0 0 1 220 120" fill="none" stroke-width="18" stroke-linecap="round"/>
+    <path class="g-value" d="M20 120 A100 100 0 0 1 220 120" fill="none" stroke="url(#<%= gid %>)" stroke-width="18" stroke-linecap="round"
+      stroke-dasharray="<%= L %>" stroke-dashoffset="<%= L %>" data-offset="<%= (L * (1 - gv / 100)).toFixed(2) %>"/>
+    <% for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 - i / 10); %>
+      <line x1="<%= (120 + 84 * Math.cos(a)).toFixed(1) %>" y1="<%= (120 - 84 * Math.sin(a)).toFixed(1) %>" x2="<%= (120 + (i % 5 === 0 ? 74 : 78) * Math.cos(a)).toFixed(1) %>" y2="<%= (120 - (i % 5 === 0 ? 74 : 78) * Math.sin(a)).toFixed(1) %>" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>
+    <% } %>
+  </svg>
+  <div class="g-label">
+    <div class="g-num" data-count="<%= gv %>">0<small>/100</small></div>
+    <% if (typeof caption !== 'undefined') { %><div class="g-cap"><%= caption %></div><% } %>
+  </div>
+</div>

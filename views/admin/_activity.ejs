@@ -1,0 +1,15 @@
+<% if (!rows.length) { %><div class="card muted">No activity yet.</div><% } else { %>
+<div class="table-wrap"><table class="t">
+  <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead>
+  <tbody>
+  <% rows.forEach(r => { %>
+    <tr>
+      <td class="dim small" style="white-space:nowrap"><%= util.fmtDate(r.created_at) %></td>
+      <td><span class="pill <%= r.actor_type === 'admin' ? 'brand' : r.actor_type === 'system' ? '' : 'info' %>"><%= r.actor_type %></span> <span class="small"><% if (r.actor_type === 'user' && r.actor_id) { %><a href="/admin/participants/<%= r.actor_id %>"><%= r.actor_label %></a><% } else { %><%= r.actor_label || '' %><% } %></span></td>
+      <td><code class="small"><%= r.action %></code></td>
+      <td class="small muted"><%= r.detail || '' %><% if (r.training_title) { %> <span class="dim">· <%= r.training_title %></span><% } %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<% } %>

@@ -1,0 +1,16 @@
+<%- include('_open') %>
+<div class="page-head"><h1>Activity log</h1>
+  <div class="flex wrap">
+    <a href="?type=" class="btn btn-sm <%= !type ? 'btn-primary' : 'btn-ghost' %>">All</a>
+    <a href="?type=user" class="btn btn-sm <%= type === 'user' ? 'btn-primary' : 'btn-ghost' %>">Participants</a>
+    <a href="?type=admin" class="btn btn-sm <%= type === 'admin' ? 'btn-primary' : 'btn-ghost' %>">Admins</a>
+    <a href="?type=system" class="btn btn-sm <%= type === 'system' ? 'btn-primary' : 'btn-ghost' %>">System</a>
+  </div>
+</div>
+<p class="muted small">Every registration, login, assessment, email and admin action is recorded here.</p>
+<%- include('_activity', { rows }) %>
+<div class="flex between mt-2">
+  <% if (page > 1) { %><a class="btn btn-ghost btn-sm" href="?type=<%= type %>&page=<%= page - 1 %>">← Newer</a><% } else { %><span></span><% } %>
+  <% if (hasMore) { %><a class="btn btn-ghost btn-sm" href="?type=<%= type %>&page=<%= page + 1 %>">Older →</a><% } %>
+</div>
+<%- include('_close') %>

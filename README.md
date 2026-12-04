@@ -1,0 +1,68 @@
+# AI Literacy Meter
+
+Pre- and post-training **AI literacy assessment and training-impact measurement** app for AI trainer **MD Hasan Mahfuz** ([hasanmahfuz.site](https://www.hasanmahfuz.site)).
+Built on the *Research Blueprint: AI Literacy Assessment & Training Impact Measurement Application*.
+
+## What it does
+
+**Participants**
+1. Open the landing page and click **Participate** on the training that is open today.
+2. Register with name, email and an optional mobile number (organisation and designation are optional too), and create a password.
+3. Take the **pre-training assessment**: 20 questions, one per screen, with a progress bar and encouragement along the way.
+4. Get an instant report: score (0–100), level (🌱 AI Curious → 🏆 AI Champion), percentile among all participants and within the batch, five competency scores, badges and personalised next steps. **The result is emailed to them.**
+5. When the trainer opens it after the training, they log in and take the **post-training assessment**. The report then shows before vs after, points gained, level change and the change in each competency, and this result is emailed too.
+
+**Admin** (`/admin`)
+- Create a training (name, date(s), venue, organiser, description) and **publish** it. The registration link appears on the landing page **on the training date** (Asia/Dhaka), or you can force registration open or closed.
+- Registration link, QR code and a full-screen **Present QR** page for the projector.
+- Open or close the pre- and post-assessments.
+- **Impact analytics**:
+  - average before and after, paired average gain with 95% CI, and Cohen's d<sub>z</sub> effect size
+  - before and after for each competency, and the most improved and weakest competency
+  - score distribution by level
+  - top improvers, and participants below their baseline or scoring 40 or less
+  - AI tool usage before and after
+  - Yes-rate for each question before and after
+- Participant list and profiles: resend a result email, reset an assessment so it can be retaken, remove a participant from a training.
+- **CSV export** of every answer, score and competency score.
+- **Activity log**: every registration, login, assessment, email and admin action is stored.
+- **Email outbox**: every email sent, or only logged when SMTP isn't configured.
+- Settings: change password, add admins.
+
+## Scoring (see `src/questions.js`, `src/scoring.js`)
+- 20 questions × 5 points = **100**.
+- Q1 (AI tools used) rewards breadth: 1 tool = 2 points, 2 = 3, 3 = 4, 4 or more = 5.
+- Yes/No questions: Yes = 5, No = 0. For Q5 and Q6, a Yes also needs the names of the AI tools.
+- The questions are mapped to the Blueprint's five dimensions:
+
+| Dimension | Questions |
+|---|---|
+| 🧠 AI Fundamentals & Understanding | Q1, Q2, Q12, Q13 |
+| ✍️ Prompt Engineering & Interaction | Q3, Q4, Q18, Q20 |
+| 🛠️ AI Tools & Practical Applications | Q5, Q7, Q8, Q9, Q14 |
+| 🔍 Critical Thinking & Output Evaluation | Q6, Q15, Q17 |
+| 🛡️ Responsible & Ethical AI | Q10, Q11, Q16, Q19 |
+
+- Percentile = mid-rank percentile among AI Literacy Meter participants in the same phase. It is **not** a world-population percentile: the research gives no global benchmark data, so the app doesn't invent one.
+
+> Research note: the 20 questions are self-reported (Yes/No). The Blueprint recommends that Version 2 add knowledge-check items and parallel Form A/B tests for stronger validity.
+
+## Run locally
+Requires **Node.js 22.13+** (it uses the built-in `node:sqlite`, so there's no database server to install).
+
+```bash
+npm install
+cp .env.example .env   # set ADMIN_EMAIL / ADMIN_PASSWORD / SMTP
+npm start              # http://localhost:3000
+npm run seed:demo      # optional: demo training with 24 participants
+npm test
+```
+If `ADMIN_PASSWORD` is not set, a random admin password is printed to the console on first start.
+
+## Deploy
+- **Any Node host or VPS** (e.g. Hostinger VPS, Render, Railway): set the environment variables from `.env.example`, run `npm ci && npm start`, and keep the `data/` folder on persistent storage.
+- **Docker**: `docker build -t ai-literacy-meter . && docker run -p 3000:3000 -v alm-data:/app/data --env-file .env ai-literacy-meter`
+- Serve over HTTPS and set `COOKIE_SECURE=true`, `APP_URL` and a long `SESSION_SECRET`.
+
+### Email
+Results are sent through SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). For Gmail, use `smtp.gmail.com`, port 465 and an App Password. Without SMTP, emails are saved to **Admin → Email outbox**, where you can view them.

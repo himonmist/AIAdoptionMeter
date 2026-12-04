@@ -1,0 +1,129 @@
+<%- include('partials/head') %>
+<%
+  const L = levelFor(a.score);
+  const isPost = a.phase === 'post';
+  const gain = isPost && pre ? a.score - pre.score : null;
+  const toolLabel = {}; QUESTIONS[0].options.forEach(o => toolLabel[o.value] = o.label);
+%>
+<% if (isNew) { %><canvas id="confetti" data-run="1"></canvas><% } %>
+<div class="container page">
+  <div class="flex between wrap mb-2 no-print">
+    <a href="<%= admin && !user ? '/admin/participants' : '/me' %>" class="small">← Back to <%= admin && !user ? 'admin' : 'my dashboard' %></a>
+    <div class="flex"><button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ Print / save PDF</button></div>
+  </div>
+
+  <div class="card glow result-hero">
+    <span class="pill brand"><%= isPost ? '② Post-training result' : '① Pre-training result' %> · <%= t.title %></span>
+    <h1 class="mt-2" style="font-size:clamp(1.6rem,3.4vw,2.4rem)"><%= isNew ? (isPost ? 'Training complete! Here is your growth 🎉' : 'Your AI Literacy Score is ready! 🎉') : person.name + "'s AI Literacy Score" %></h1>
+
+    <% if (isPost && pre) { %>
+      <div class="compare mt-3" style="max-width:820px;margin-left:auto;margin-right:auto">
+        <div><%- include('partials/gauge', { value: pre.score, caption: 'Before training', width: 260, size: 'sm' }) %></div>
+        <div class="center"><div class="gain-big <%= gain >= 0 ? 'up' : 'down' %>"><%= gain >= 0 ? '+' : '' %><%= gain %></div><div class="muted small">points</div><div class="arrow">➜</div></div>
+        <div><%- include('partials/gauge', { value: a.score, caption: 'After training', width: 260, size: 'sm' }) %></div>
+      </div>
+    <% } else { %>
+      <div class="mt-3"><%- include('partials/gauge', { value: a.score, caption: 'AI Literacy Score', width: 360 }) %></div>
+    <% } %>
+
+    <div class="level-badge" style="color:<%= L.color %>;border-color:<%= L.color %>66;background:<%= L.color %>14"><%= L.emoji %> <%= L.name %></div>
+    <p class="muted mt-2" style="max-width:620px;margin-left:auto;margin-right:auto"><%= L.blurb %></p>
+
+    <div class="ladder" style="max-width:680px;margin-left:auto;margin-right:auto">
+      <% LEVELS.forEach(l => { %><div class="<%= l.key === L.key ? 'on' : '' %>" style="<%= l.key === L.key ? 'color:' + l.color : '' %>"><span class="e"><%= l.emoji %></span><%= l.name.replace('AI ', '') %><br><span class="dim"><%= l.min %>–<%= l.max %></span></div><% }) %>
+    </div>
+  </div>
+
+  <div class="grid g3 mt-3">
+    <div class="card stat center">
+      <div class="label">Percentile (all participants)</div>
+      <div class="value grad-text"><%= global.percentile !== null ? global.percentile + '%' : '—' %></div>
+      <div class="sub"><%= global.percentile !== null ? 'You scored higher than ' + global.percentile + '% of ' + global.n + ' ' + (isPost ? 'post' : 'pre') + '-training results' : 'Not enough data yet' %></div>
+    </div>
+    <div class="card stat center">
+      <div class="label">Percentile in this batch</div>
+      <div class="value grad-text"><%= batch.percentile !== null ? batch.percentile + '%' : '—' %></div>
+      <div class="sub"><%= batch.n %> participant<%= batch.n === 1 ? '' : 's' %> in <%= t.title.length > 34 ? t.title.slice(0, 34) + '…' : t.title %> so far</div>
+    </div>
+    <div class="card stat center">
+      <% if (isPost && pre) { %>
+        <div class="label">Level change</div>
+        <div class="value"><%= levelFor(pre.score).emoji %> ➜ <%= L.emoji %></div>
+        <div class="sub"><%= levelFor(pre.score).name %> → <%= L.name %></div>
+      <% } else if (!isPost && post) { %>
+        <div class="label">Post-training score</div>
+        <div class="value"><%= post.score %></div>
+        <div class="sub"><a href="/result/<%= post.id %>">See improvement report →</a></div>
+      <% } else { %>
+        <div class="label">Completed in</div>
+        <div class="value"><%= a.duration_sec ? (a.duration_sec >= 60 ? Math.floor(a.duration_sec / 60) + 'm ' + (a.duration_sec % 60) + 's' : a.duration_sec + 's') : '—' %></div>
+        <div class="sub"><%= util.fmtDate(a.completed_at) %></div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="two-col mt-3">
+    <div class="card">
+      <div class="flex between wrap mb-2"><h3 class="mb-0">Competency profile</h3>
+        <% if (isPost && pre) { %><div class="legend"><span><i style="background:rgba(255,255,255,.25)"></i>Before</span><span><i style="background:var(--brand-2)"></i>After</span></div><% } %>
+      </div>
+      <div class="bars <%= isPost && pre ? 'dual' : '' %>">
+        <% DIMENSIONS.forEach(d => { const v = a.dimensions[d.key]; const pv = pre ? pre.dimensions[d.key] : null; %>
+          <div class="bar-row">
+            <div class="bar-head"><span><%= d.icon %> <%= d.name %></span><b><%= v %>%<% if (isPost && pre) { const dd = v - pv; %> <span class="<%= dd >= 0 ? 'up' : 'down' %> small">(<%= dd >= 0 ? '+' : '' %><%= dd %>)</span><% } %></b></div>
+            <% if (isPost && pre) { %><div class="bar-track"><div class="bar-fill" data-w="<%= pv %>" style="background:rgba(255,255,255,.28)"></div></div><% } %>
+            <div class="bar-track"><div class="bar-fill" data-w="<%= v %>" style="background:<%= d.color %>"></div></div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🏅 Badges earned</h3>
+      <% if (a.badges.length) { %>
+        <div class="badge-grid">
+          <% a.badges.forEach(b => { const B = BADGES[b]; if (!B) return; %>
+            <div class="badge"><div class="e"><%= B.emoji %></div><b><%= B.name %></b><span><%= B.desc %></span></div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="muted">No badges yet. Complete the training and unlock <b>Prompt Pro</b>, <b>Data Wizard</b>, <b>Fact Checker</b> and more on your post-assessment!</p>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (recs.length) { %>
+  <div class="card mt-3">
+    <h3>🎯 Your personalised next steps</h3>
+    <p class="muted small">Focus on your lowest-scoring competencies first:</p>
+    <% recs.forEach(r => { %>
+      <div class="rec"><div class="ico"><%= r.icon %></div><div><b><%= r.name %></b> <span class="pill" style="color:<%= r.color %>"><%= r.value %>%</span><p class="muted small mb-0 mt-1"><%= r.tip %></p></div></div>
+    <% }) %>
+  </div>
+  <% } %>
+
+  <details class="card mt-3 faq" style="padding:1.5rem">
+    <summary>Your answers</summary>
+    <ul class="answer-list mt-2">
+      <% QUESTIONS.forEach(q => { const v = a.answers[q.id]; const pts = a.per_question[q.id]; const pv = pre ? pre.answers[q.id] : null; %>
+        <li>
+          <span class="dim" style="min-width:2.2rem">Q<%= q.n %></span>
+          <span><%= q.text %>
+            <% if (q.type === 'multi') { %><br><span class="dim small"><%= (v.tools || []).map(x => toolLabel[x] || x).join(', ') %><%= v.other ? ' (' + v.other + ')' : '' %></span><% } %>
+            <% if (v && v.text) { %><br><span class="dim small">Tools: <%= v.text %></span><% } %>
+          </span>
+          <span class="a">
+            <% if (q.type !== 'multi') { %><span class="<%= v.value === 'yes' ? 'up' : 'dim' %>"><%= v.value === 'yes' ? 'Yes' : 'No' %></span><% if (pv && pv.value !== v.value) { %> <span class="dim xs">(was <%= pv.value %>)</span><% } %><% } %>
+            <span class="score-chip"><%= pts %>/5</span>
+          </span>
+        </li>
+      <% }) %>
+    </ul>
+  </details>
+
+  <div class="flex wrap mt-3 no-print" style="justify-content:center">
+    <% if (!isPost && !post) { %><span class="muted">📧 A copy of this result has been sent to <b><%= person.email %></b>. Come back after the training for your post-assessment!</span><% } else { %><span class="muted">📧 A copy of this result has been sent to <b><%= person.email %></b>.</span><% } %>
+  </div>
+  <p class="disclaimer mt-3">This is an <b>AI Literacy Knowledge Score</b> based on your answers to 20 questions across five research-based competency dimensions (each question = 5 points). Percentiles compare you with other AI Literacy Meter participants, not the world population. It is not a certification of complete AI proficiency.</p>
+</div>
+<%- include('partials/foot') %>

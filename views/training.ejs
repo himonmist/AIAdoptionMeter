@@ -1,0 +1,96 @@
+<%- include('partials/head') %>
+<div class="container page">
+  <div class="two-col">
+    <div>
+      <% if (t.reg === 'open') { %><span class="pill ok"><span class="dot live"></span> Registration open today</span>
+      <% } else if (t.reg === 'upcoming') { %><span class="pill info">Registration opens on <%= util.fmtDate(t.start_date) %></span>
+      <% } else { %><span class="pill">Registration closed</span><% } %>
+      <h1 class="mt-2" style="font-size:clamp(2rem,4vw,3rem)"><%= t.title %></h1>
+      <div class="flex wrap muted mb-2" style="gap:.5rem 1.4rem">
+        <span>📅 <%= util.fmtRange(t.start_date, t.end_date) %></span>
+        <% if (t.venue) { %><span>📍 <%= t.venue %></span><% } %>
+        <% if (t.organizer) { %><span>🏛️ <%= t.organizer %></span><% } %>
+        <span>👥 <%= count %> registered</span>
+      </div>
+      <% if (t.description) { %><p class="muted" style="white-space:pre-line;font-size:1.05rem"><%= t.description %></p><% } %>
+
+      <div class="card mt-3">
+        <h3>What happens next</h3>
+        <ul class="highlights">
+          <li>📝 <span><b>Pre-training assessment</b>: 20 quick questions, about 4 minutes. Instant AI Literacy Score.</span></li>
+          <li>🎓 <span><b>Training</b> with AI trainer MD Hasan Mahfuz.</span></li>
+          <li>📈 <span><b>Post-training assessment</b>: see your improvement by competency.</span></li>
+          <li>✉️ <span><b>Results by email</b>: both scores are sent to your registered email.</span></li>
+        </ul>
+      </div>
+      <div class="flex mt-3" style="gap:1rem">
+        <img src="/img/trainer.jpg" alt="" width="56" height="56" style="border-radius:14px;width:56px;height:56px;object-fit:cover">
+        <div><b>MD Hasan Mahfuz</b><div class="muted small">AI Trainer & Consultant · <a href="https://www.hasanmahfuz.site" target="_blank" rel="noopener">hasanmahfuz.site</a></div></div>
+      </div>
+    </div>
+
+    <div>
+      <% if (user && enrolled) { %>
+        <div class="card glow center">
+          <div style="font-size:2.5rem">✅</div>
+          <h3>You're registered</h3>
+          <p class="muted">Go to your dashboard to take your assessments.</p>
+          <a href="/me" class="btn btn-primary btn-block">Open my dashboard →</a>
+        </div>
+      <% } else if (t.reg !== 'open') { %>
+        <div class="card center">
+          <div style="font-size:2.5rem"><%= t.reg === 'upcoming' ? '⏳' : '🔒' %></div>
+          <h3><%= t.reg === 'upcoming' ? 'Registration opens on the training day' : 'Registration is closed' %></h3>
+          <p class="muted"><%= t.reg === 'upcoming' ? 'Come back on ' + util.fmtDate(t.start_date) + ' to register and take your pre-training assessment.' : 'Already registered? Log in to see your results or take the post-training assessment.' %></p>
+          <a href="/login" class="btn btn-ghost btn-block">Participant login</a>
+        </div>
+      <% } else if (user) { %>
+        <div class="card glow">
+          <h3>Join this training</h3>
+          <p class="muted">You're logged in as <b><%= user.name %></b> (<%= user.email %>).</p>
+          <form method="post" action="/t/<%= t.slug %>/join">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-primary btn-block btn-lg">Join & start assessment →</button>
+          </form>
+        </div>
+      <% } else { %>
+        <div class="card glow">
+          <h3 class="mb-0">Participant registration</h3>
+          <p class="muted small">Takes 30 seconds. Already have an account? <a href="/login?next=/t/<%= t.slug %>">Log in</a></p>
+          <% if (typeof existing !== 'undefined' && existing) { %>
+            <div class="flash info" style="width:auto;margin:0 0 1rem">ℹ️ <span>This email already has an account. <a href="/login?next=/t/<%= t.slug %>&email=<%= encodeURIComponent(form.email) %>">Log in to join →</a></span></div>
+          <% } %>
+          <form method="post" action="/t/<%= t.slug %>/register" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <div class="field <%= errors.name ? 'has-err' : '' %>">
+              <label for="name">Full name</label>
+              <input type="text" id="name" name="name" value="<%= form.name || '' %>" required autocomplete="name" placeholder="e.g. Dr. Ayesha Rahman">
+              <% if (errors.name) { %><div class="err"><%= errors.name %></div><% } %>
+            </div>
+            <div class="field <%= errors.email ? 'has-err' : '' %>">
+              <label for="email">Email address</label>
+              <input type="email" id="email" name="email" value="<%= form.email || '' %>" required autocomplete="email" placeholder="you@example.com">
+              <% if (errors.email) { %><div class="err"><%= errors.email %></div><% } else { %><div class="hint">Your results will be sent here.</div><% } %>
+            </div>
+            <div class="field <%= errors.phone ? 'has-err' : '' %>">
+              <label for="phone">Mobile <span class="opt">(optional)</span></label>
+              <input type="tel" id="phone" name="phone" value="<%= form.phone || '' %>" autocomplete="tel" placeholder="+880 1XXX XXXXXX">
+              <% if (errors.phone) { %><div class="err"><%= errors.phone %></div><% } %>
+            </div>
+            <div class="grid g2" style="gap:.8rem">
+              <div class="field"><label for="organization">Organisation <span class="opt">(optional)</span></label><input type="text" id="organization" name="organization" value="<%= form.organization || '' %>" autocomplete="organization"></div>
+              <div class="field"><label for="designation">Designation <span class="opt">(optional)</span></label><input type="text" id="designation" name="designation" value="<%= form.designation || '' %>" autocomplete="organization-title"></div>
+            </div>
+            <div class="field <%= errors.password ? 'has-err' : '' %>">
+              <label for="password">Create a password</label>
+              <input type="password" id="password" name="password" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+              <% if (errors.password) { %><div class="err"><%= errors.password %></div><% } else { %><div class="hint">You'll use it to log in for the post-training assessment.</div><% } %>
+            </div>
+            <button class="btn btn-primary btn-block btn-lg">Register & start assessment →</button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('partials/foot') %>

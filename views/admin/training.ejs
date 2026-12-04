@@ -1,0 +1,231 @@
+<%- include('_open') %>
+<% const S = analytics.summary; const fmtG = (g) => g === null || g === undefined ? '—' : (g > 0 ? '+' : '') + g; %>
+<div class="page-head">
+  <div>
+    <div class="flex wrap" style="gap:.5rem">
+      <span class="pill <%= t.status === 'published' ? 'ok' : t.status === 'draft' ? 'warn' : '' %>"><%= t.status %></span>
+      <span class="pill <%= t.reg === 'open' ? 'ok' : t.reg === 'upcoming' ? 'info' : '' %>">Registration: <%= t.reg %></span>
+      <span class="pill <%= t.pre_open ? 'ok' : '' %>">Pre: <%= t.pre_open ? 'open' : 'closed' %></span>
+      <span class="pill <%= t.post_open ? 'ok' : '' %>">Post: <%= t.post_open ? 'open' : 'locked' %></span>
+    </div>
+    <h1 class="mt-1"><%= t.title %></h1>
+    <div class="muted small">📅 <%= util.fmtRange(t.start_date, t.end_date) %><%= t.venue ? ' · 📍 ' + t.venue : '' %><%= t.organizer ? ' · 🏛️ ' + t.organizer : '' %></div>
+  </div>
+  <div class="flex wrap">
+    <a href="/admin/trainings/<%= t.id %>/edit" class="btn btn-ghost btn-sm">✏️ Edit</a>
+    <a href="/admin/trainings/<%= t.id %>/export.csv" class="btn btn-ghost btn-sm">⬇️ Export CSV</a>
+    <a href="/admin/trainings/<%= t.id %>/present" target="_blank" class="btn btn-ghost btn-sm">📽️ Present QR</a>
+  </div>
+</div>
+
+<!-- Quick controls -->
+<div class="grid g3 mb-3">
+  <div class="card">
+    <b>1 · Publish</b>
+    <p class="muted small mb-1"><%= t.status === 'published' ? 'Live on the landing page.' : t.status === 'draft' ? 'Not visible to participants.' : 'Archived.' %></p>
+    <form method="post" action="/admin/trainings/<%= t.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (t.status !== 'published') { %><button class="btn btn-primary btn-sm" name="action" value="publish">🚀 Publish</button><% } else { %><button class="btn btn-ghost btn-sm" name="action" value="unpublish">Unpublish</button><% } %>
+    </form>
+  </div>
+  <div class="card">
+    <b>2 · Pre-assessment</b>
+    <p class="muted small mb-1"><%= S.preDone %> of <%= S.enrolled %> completed</p>
+    <form method="post" action="/admin/trainings/<%= t.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (t.pre_open) { %><button class="btn btn-ghost btn-sm" name="action" value="close_pre">Close pre-assessment</button><% } else { %><button class="btn btn-ok btn-sm" name="action" value="open_pre">Open pre-assessment</button><% } %>
+    </form>
+  </div>
+  <div class="card <%= !t.post_open ? 'glow' : '' %>">
+    <b>3 · Post-assessment</b>
+    <p class="muted small mb-1"><%= t.post_open ? S.postDone + ' of ' + S.enrolled + ' completed' : 'Open it when the training is finished.' %></p>
+    <form method="post" action="/admin/trainings/<%= t.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (t.post_open) { %><button class="btn btn-ghost btn-sm" name="action" value="close_post">Close post-assessment</button><% } else { %><button class="btn btn-primary btn-sm" name="action" value="open_post">🔓 Training finished: open post-assessment</button><% } %>
+    </form>
+  </div>
+</div>
+
+<div class="tabs">
+  <a href="?tab=overview" class="<%= tab === 'overview' ? 'active' : '' %>">📈 Impact analytics</a>
+  <a href="?tab=participants" class="<%= tab === 'participants' ? 'active' : '' %>">👥 Participants (<%= S.enrolled %>)</a>
+  <a href="?tab=questions" class="<%= tab === 'questions' ? 'active' : '' %>">🧩 Question analysis</a>
+  <a href="?tab=settings" class="<%= tab === 'settings' ? 'active' : '' %>">🔗 Link & settings</a>
+</div>
+
+<% if (tab === 'overview') { %>
+  <div class="grid g4">
+    <div class="card stat"><div class="label">Average before</div><div class="value"><%= S.preAvg ?? '—' %></div><div class="sub"><%= S.preDone %> pre-assessments</div></div>
+    <div class="card stat"><div class="label">Average after</div><div class="value"><%= S.postAvg ?? '—' %></div><div class="sub"><%= S.postDone %> post-assessments</div></div>
+    <div class="card stat"><div class="label">Avg paired improvement</div><div class="value <%= S.gainAvg > 0 ? 'up' : S.gainAvg < 0 ? 'down' : '' %>"><%= fmtG(S.gainAvg) %></div><div class="sub"><%= S.paired %> paired<%= S.gainCi ? ' · 95% CI ' + S.gainCi[0] + ' to ' + S.gainCi[1] : '' %></div></div>
+    <div class="card stat"><div class="label">Effect size (d<sub>z</sub>)</div><div class="value"><%= S.cohenDz ?? '—' %></div><div class="sub"><%= S.effect %> effect<%= S.paired ? ' · ' + S.improved + '/' + S.paired + ' improved' : '' %></div></div>
+  </div>
+
+  <% if (!S.preDone) { %>
+    <div class="card empty mt-3"><div class="big">📭</div><h3>No assessments yet</h3><p>Share the registration link or show the QR code in the training room. Analytics appear here as participants complete their assessments.</p><a href="?tab=settings" class="btn btn-primary">Get registration link</a></div>
+  <% } else { %>
+  <div class="two-col mt-3">
+    <div class="card">
+      <div class="flex between wrap mb-2"><h3 class="mb-0">Competency: before vs after</h3><div class="legend"><span><i style="background:rgba(255,255,255,.28)"></i>Before</span><span><i style="background:var(--brand-2)"></i>After</span></div></div>
+      <div class="bars dual">
+        <% analytics.dims.forEach(d => { %>
+          <div class="bar-row">
+            <div class="bar-head"><span><%= d.icon %> <%= d.name %></span><b><%= d.pre ?? '—' %> → <%= d.post ?? '—' %><% if (d.gain !== null) { %> <span class="<%= d.gain >= 0 ? 'up' : 'down' %> small">(<%= fmtG(d.gain) %>)</span><% } %></b></div>
+            <div class="bar-track"><div class="bar-fill" data-w="<%= d.pre || 0 %>" style="background:rgba(255,255,255,.28)"></div></div>
+            <div class="bar-track"><div class="bar-fill" data-w="<%= d.post || 0 %>" style="background:<%= d.color %>"></div></div>
+          </div>
+        <% }) %>
+      </div>
+      <div class="grid g2 mt-2">
+        <div class="card" style="box-shadow:none;background:var(--panel-2)"><div class="dim small">Most improved competency</div><b><%= S.strongestDim ? S.strongestDim.icon + ' ' + S.strongestDim.name + ' (' + fmtG(S.strongestDim.gain) + ')' : '—' %></b></div>
+        <div class="card" style="box-shadow:none;background:var(--panel-2)"><div class="dim small">Weakest competency (needs follow-up)</div><b><%= S.weakestDim ? S.weakestDim.icon + ' ' + S.weakestDim.name + ' (' + (S.weakestDim.post ?? S.weakestDim.pre) + '%)' : '—' %></b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Score distribution</h3>
+      <%
+        const bins = [0, 21, 41, 61, 81];
+        const cnt = (phase) => bins.map((b, i) => analytics.participants.filter(p => p[phase] && p[phase].score >= b && p[phase].score < (bins[i + 1] ?? 101)).length);
+        const pc = cnt('pre'), qc = cnt('post'); const mx = Math.max(1, ...pc, ...qc);
+      %>
+      <div class="dist">
+        <% LEVELS.forEach((l, i) => { %>
+          <div class="col">
+            <div class="bars2">
+              <i style="height:<%= pc[i] / mx * 100 %>%;background:rgba(255,255,255,.3)" title="Before: <%= pc[i] %>"></i>
+              <i style="height:<%= qc[i] / mx * 100 %>%;background:<%= l.color %>" title="After: <%= qc[i] %>"></i>
+            </div>
+            <div class="lbl"><%= l.emoji %> <%= pc[i] %>→<%= qc[i] %></div>
+            <div class="lbl"><%= l.name.replace('AI ', '') %></div>
+          </div>
+        <% }) %>
+      </div>
+      <div class="legend mt-2"><span><i style="background:rgba(255,255,255,.3)"></i>Before</span><span><i style="background:var(--brand-2)"></i>After (by level colour)</span></div>
+    </div>
+  </div>
+
+  <div class="grid g2 mt-3">
+    <div class="card">
+      <h3>🏆 Top improvers</h3>
+      <% if (!S.topImprovers.length) { %><p class="muted small">Available once participants complete both assessments.</p><% } %>
+      <% S.topImprovers.forEach((p, i) => { %>
+        <div class="ctrl-row"><span><%= ['🥇','🥈','🥉','4.','5.'][i] %> <a href="/admin/participants/<%= p.user_id %>"><%= p.name %></a></span><span><span class="dim small"><%= p.pre.score %> → <%= p.post.score %></span> <b class="up"><%= fmtG(p.gain) %></b></span></div>
+      <% }) %>
+    </div>
+    <div class="card">
+      <h3>🧭 Need additional support</h3>
+      <% if (S.belowBaseline.length) { %><p class="small" style="color:var(--warn)">⚠️ <%= S.belowBaseline.length %> participant(s) scored below their baseline.</p><% } %>
+      <% if (!S.needSupport.length && !S.belowBaseline.length) { %><p class="muted small">No participants scored 40 or below. 🎉</p><% } %>
+      <% S.belowBaseline.forEach(p => { %><div class="ctrl-row"><a href="/admin/participants/<%= p.user_id %>"><%= p.name %></a><b class="down"><%= fmtG(p.gain) %></b></div><% }) %>
+      <% S.needSupport.forEach(p => { %><div class="ctrl-row"><a href="/admin/participants/<%= p.user_id %>"><%= p.name %></a><span class="score-chip"><%= p.latest %></span></div><% }) %>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <h3>🧰 AI tools used (Q1)</h3>
+    <div class="grid g3">
+      <% AI_TOOLS.forEach(tool => { const b = analytics.toolUsage.pre.n ? Math.round((analytics.toolUsage.pre.counts[tool.value] || 0) / analytics.toolUsage.pre.n * 100) : 0; const a2 = analytics.toolUsage.post.n ? Math.round((analytics.toolUsage.post.counts[tool.value] || 0) / analytics.toolUsage.post.n * 100) : null; %>
+        <div>
+          <div class="flex between small"><span><%= tool.label %></span><span class="dim"><%= b %>%<%= a2 !== null ? ' → ' + a2 + '%' : '' %></span></div>
+          <div class="hbar"><div class="track"><i style="width:<%= b %>%;background:rgba(255,255,255,.3)"></i></div></div>
+          <% if (a2 !== null) { %><div class="hbar" style="margin-top:3px"><div class="track"><i style="width:<%= a2 %>%;background:var(--grad)"></i></div></div><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+  <p class="disclaimer mt-3">Kirkpatrick Level 2 (Learning). The paired improvement uses only participants who completed both assessments. d<sub>z</sub> = mean gain ÷ SD of gains (0.2 small, 0.5 medium, 0.8 large). Without a comparison group, the gain is an <i>observed</i> learning gain and cannot be attributed entirely to the training.</p>
+  <% } %>
+<% } %>
+
+<% if (tab === 'participants') { %>
+  <% if (!analytics.participants.length) { %>
+    <div class="card empty"><div class="big">👥</div><h3>No participants yet</h3><p>Participants appear here as soon as they register.</p></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>Name</th><th>Contact</th><th>Organisation</th><th>Pre</th><th>Post</th><th>Gain</th><th>Level</th><th></th></tr></thead>
+      <tbody>
+      <% analytics.participants.forEach(p => { const L = (p.post || p.pre) ? levelFor((p.post || p.pre).score) : null; %>
+        <tr>
+          <td><a href="/admin/participants/<%= p.user_id %>"><b><%= p.name %></b></a><div class="dim xs">Registered <%= util.fmtDate(p.enrolled_at) %></div></td>
+          <td class="small"><%= p.email %><div class="dim"><%= p.phone || '' %></div></td>
+          <td class="small"><%= p.organization || '' %><div class="dim"><%= p.designation || '' %></div></td>
+          <td><% if (p.pre) { %><a href="/result/<%= p.pre.id %>" class="score-chip"><%= p.pre.score %></a><% } else { %><span class="dim">—</span><% } %></td>
+          <td><% if (p.post) { %><a href="/result/<%= p.post.id %>" class="score-chip"><%= p.post.score %></a><% } else { %><span class="dim">—</span><% } %></td>
+          <td><b class="<%= p.gain > 0 ? 'up' : p.gain < 0 ? 'down' : '' %>"><%= fmtG(p.gain) %></b></td>
+          <td class="small"><%= L ? L.emoji + ' ' + L.name : '' %></td>
+          <td>
+            <form method="post" action="/admin/enrollments/remove" data-confirm="Remove <%= p.name %> from this training? Their assessments for this training will be deleted.">
+              <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="user_id" value="<%= p.user_id %>"><input type="hidden" name="training_id" value="<%= t.id %>">
+              <button class="link-btn small dim" title="Remove">✕</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+<% } %>
+
+<% if (tab === 'questions') { %>
+  <p class="muted">Share of participants answering <b>Yes</b> to each question (Q1: average tool-breadth points), before vs after the training.</p>
+  <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>#</th><th>Question</th><th>Competency</th><th style="width:22%">Before</th><th style="width:22%">After</th><th>Change</th></tr></thead>
+      <tbody>
+      <% analytics.questions.forEach(q => { const d = DIMENSIONS.find(x => x.key === q.dimension); %>
+        <tr>
+          <td class="dim">Q<%= q.n %></td>
+          <td class="small"><%= q.text %></td>
+          <td class="small" style="color:<%= d.color %>;white-space:nowrap"><%= d.icon %> <%= d.short %></td>
+          <td><div class="hbar"><div class="track"><i style="width:<%= q.pre || 0 %>%;background:rgba(255,255,255,.35)"></i></div><span class="small"><%= q.pre ?? '—' %>%</span></div></td>
+          <td><div class="hbar"><div class="track"><i style="width:<%= q.post || 0 %>%;background:<%= d.color %>"></i></div><span class="small"><%= q.post ?? '—' %>%</span></div></td>
+          <td><b class="<%= q.change > 0 ? 'up' : q.change < 0 ? 'down' : '' %>"><%= q.change !== null ? fmtG(q.change) : '—' %></b></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<% if (tab === 'settings') { %>
+  <div class="two-col">
+    <div class="card">
+      <h3>🔗 Registration link</h3>
+      <p class="muted small">Share this link or QR code with participants. <%= t.reg_mode === 'auto' ? 'It becomes active on ' + util.fmtRange(t.start_date, t.end_date) + ' (' + util.TZ + ').' : '' %></p>
+      <div class="copy-box"><input type="text" id="reglink" value="<%= link %>" readonly><button type="button" class="btn btn-ghost btn-sm" data-copy="#reglink">Copy</button></div>
+      <div class="flex wrap mt-2" style="align-items:flex-start;gap:1.5rem">
+        <img src="<%= qr %>" alt="QR code for registration" class="qr">
+        <div class="small muted">
+          <p>Show this on the projector at the start of the training: participants scan, register and take the pre-assessment.</p>
+          <a href="/admin/trainings/<%= t.id %>/present" target="_blank" class="btn btn-primary btn-sm">📽️ Full-screen QR</a>
+          <a href="<%= qr %>" download="<%= t.slug %>-qr.png" class="btn btn-ghost btn-sm">⬇️ Download QR</a>
+        </div>
+      </div>
+      <h3 class="mt-4">Registration mode</h3>
+      <form method="post" action="/admin/trainings/<%= t.id %>/action" class="flex wrap"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-sm <%= t.reg_mode === 'auto' ? 'btn-primary' : 'btn-ghost' %>" name="action" value="reg_auto">Auto (training date)</button>
+        <button class="btn btn-sm <%= t.reg_mode === 'open' ? 'btn-primary' : 'btn-ghost' %>" name="action" value="reg_open">Force open</button>
+        <button class="btn btn-sm <%= t.reg_mode === 'closed' ? 'btn-primary' : 'btn-ghost' %>" name="action" value="reg_closed">Closed</button>
+      </form>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Recent activity</h3>
+        <% if (!activity.length) { %><p class="muted small">No activity yet.</p><% } %>
+        <% activity.forEach(r => { %><div class="ctrl-row small"><span><code><%= r.action %></code> <span class="muted"><%= r.actor_label || '' %></span><div class="dim xs"><%= r.detail || '' %></div></span><span class="dim xs" style="white-space:nowrap"><%= util.fmtDate(r.created_at) %></span></div><% }) %>
+      </div>
+      <div class="card mt-3" style="border-color:rgba(248,113,113,.35)">
+        <h3>Danger zone</h3>
+        <form method="post" action="/admin/trainings/<%= t.id %>/action" class="mb-2"><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-ghost btn-sm" name="action" value="archive">🗄️ Archive training</button>
+        </form>
+        <form method="post" action="/admin/trainings/<%= t.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label class="small">Type the training name to delete it with all its results</label>
+          <input type="text" name="confirm" placeholder="<%= t.title %>">
+          <button class="btn btn-danger btn-sm mt-1" name="action" value="delete">Delete permanently</button>
+        </form>
+      </div>
+    </div>
+  </div>
+<% } %>
+<%- include('_close') %>

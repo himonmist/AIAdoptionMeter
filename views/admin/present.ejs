@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Register – <%= t.title %></title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css?v=1"></head>
+<body>
+<div class="present">
+  <div>
+    <span class="pill ok" style="font-size:1rem"><span class="dot live"></span> Registration open</span>
+    <h1 class="mt-2" style="font-size:clamp(2rem,4.5vw,3.6rem)"><%= t.title %></h1>
+    <p class="muted" style="font-size:1.3rem">Scan to register & take your <b class="grad-text">AI Literacy Meter</b> assessment</p>
+    <img src="<%= qr %>" alt="Registration QR code" class="qr" style="margin:1.5rem auto">
+    <p style="font-size:1.25rem;font-family:ui-monospace,monospace"><%= link.replace(/^https?:\/\//, '') %></p>
+    <p class="dim">Trainer: MD Hasan Mahfuz · hasanmahfuz.site</p>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,18 @@
+<%- include('_open') %>
+<div class="page-head"><h1>Email outbox</h1><span class="pill <%= smtp ? 'ok' : 'warn' %>">SMTP <%= smtp ? 'configured' : 'not configured (emails are logged only)' %></span></div>
+<% if (!rows.length) { %><div class="card empty"><div class="big">✉️</div><h3>No emails yet</h3><p>Result emails appear here after each assessment.</p></div><% } else { %>
+<div class="table-wrap"><table class="t">
+  <thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+  <tbody>
+  <% rows.forEach(e => { %>
+    <tr>
+      <td class="dim small" style="white-space:nowrap"><%= util.fmtDate(e.created_at) %></td>
+      <td class="small"><%= e.to_email %></td>
+      <td class="small"><a href="/admin/emails/<%= e.id %>" target="_blank"><%= e.subject %></a></td>
+      <td><span class="pill <%= e.status === 'sent' ? 'ok' : e.status === 'failed' ? 'bad' : 'warn' %>" title="<%= e.error || '' %>"><%= e.status %></span></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+<%- include('_close') %>

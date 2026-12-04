@@ -1,0 +1,41 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div><div class="muted">Welcome, <%= admin.name %></div><h1>Dashboard</h1></div>
+  <a href="/admin/trainings/new" class="btn btn-primary">➕ Create training</a>
+</div>
+<% if (!smtp) { %><div class="flash info" style="width:auto;margin:0 0 1.5rem">ℹ️ <span>SMTP is not configured, so result emails are saved to the <a href="/admin/emails">Email outbox</a> instead of being sent. Set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>MAIL_FROM</code> to send real emails.</span></div><% } %>
+<div class="grid g4">
+  <div class="card stat"><div class="label">Participants</div><div class="value"><%= stats.users %></div><div class="sub">registered accounts</div></div>
+  <div class="card stat"><div class="label">Assessments</div><div class="value"><%= stats.assessments %></div><div class="sub"><%= stats.trainings %> published trainings</div></div>
+  <div class="card stat"><div class="label">Avg pre → post</div><div class="value"><%= stats.pre_avg ?? '—' %> → <%= stats.post_avg ?? '—' %></div><div class="sub">all trainings</div></div>
+  <div class="card stat"><div class="label">Avg learning gain</div><div class="value <%= stats.gain > 0 ? 'up' : '' %>"><%= stats.gain !== null ? (stats.gain > 0 ? '+' : '') + stats.gain : '—' %></div><div class="sub"><%= stats.paired %> paired pre/post results</div></div>
+</div>
+
+<h2 class="mt-4" style="font-size:1.4rem">Trainings</h2>
+<% if (!trainings.length) { %>
+  <div class="card empty"><div class="big">🎓</div><h3>No trainings yet</h3><p>Create your first training: name, date, publish. On the training date, the registration link appears on the landing page.</p><a href="/admin/trainings/new" class="btn btn-primary">Create training</a></div>
+<% } else { %>
+<div class="table-wrap">
+<table class="t">
+  <thead><tr><th>Training</th><th>Date</th><th>Status</th><th>Registration</th><th>Enrolled</th><th>Pre</th><th>Post</th><th>Avg gain</th></tr></thead>
+  <tbody>
+  <% trainings.forEach(t => { %>
+    <tr>
+      <td><a href="/admin/trainings/<%= t.id %>"><b><%= t.title %></b></a></td>
+      <td class="nowrap"><%= util.fmtRange(t.start_date, t.end_date) %></td>
+      <td><span class="pill <%= t.status === 'published' ? 'ok' : t.status === 'draft' ? 'warn' : '' %>"><%= t.status %></span></td>
+      <td><span class="pill <%= t.reg === 'open' ? 'ok' : t.reg === 'upcoming' ? 'info' : '' %>"><%= t.reg %></span></td>
+      <td><%= t.enrolled %></td>
+      <td><%= t.pre_done %><% if (t.pre_avg !== null) { %> <span class="dim small">(avg <%= t.pre_avg %>)</span><% } %></td>
+      <td><%= t.post_done %><% if (t.post_avg !== null) { %> <span class="dim small">(avg <%= t.post_avg %>)</span><% } %> <%= t.post_open ? '🟢' : '' %></td>
+      <td><%= t.pre_avg !== null && t.post_avg !== null ? ((t.post_avg - t.pre_avg) >= 0 ? '+' : '') + (Math.round((t.post_avg - t.pre_avg) * 10) / 10) : '—' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>
+
+<div class="flex between mt-4 mb-1"><h2 style="font-size:1.4rem;margin:0">Recent activity</h2><a href="/admin/activities" class="small">View all →</a></div>
+<%- include('_activity', { rows: recent }) %>
+<%- include('_close') %>

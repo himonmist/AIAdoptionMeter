@@ -1,0 +1,209 @@
+<%- include('partials/head') %>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="orb" style="width:420px;height:420px;background:#6d5dfc;top:-120px;right:-80px"></div>
+  <div class="orb" style="width:320px;height:320px;background:#22d3ee;bottom:-140px;left:-100px;opacity:.3"></div>
+  <div class="container hero-grid">
+    <div>
+      <span class="eyebrow"><span class="dot live" style="color:#34d399"></span> Research-based AI literacy assessment</span>
+      <h1>How AI-ready <span class="grad-text">are you?</span><br>Measure it. Then level up.</h1>
+      <p class="lead">AI Literacy Meter scores your AI knowledge from <b>1 to 100</b> before training, measures it again after, and shows exactly how much you improved, across five research-based competency areas.</p>
+      <div class="hero-cta">
+        <a href="/participate" class="btn btn-primary btn-lg">Participate now →</a>
+        <% if (user) { %>
+          <a href="/me" class="btn btn-ghost btn-lg">My dashboard</a>
+        <% } else { %>
+          <a href="/login" class="btn btn-ghost btn-lg">I already registered</a>
+        <% } %>
+      </div>
+      <div class="hero-stats">
+        <div><b data-count="20">20</b><span>smart questions</span></div>
+        <div><b>5</b><span>competency dimensions</span></div>
+        <div><b>~4 min</b><span>to complete</span></div>
+        <% if (stats.assessments > 0) { %><div><b data-count="<%= stats.assessments %>"><%= stats.assessments %></b><span>assessments taken</span></div><% } %>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="card glow meter-card float">
+        <div class="small muted mb-1">Sample AI Literacy Score</div>
+        <%- include('partials/gauge', { value: 78, caption: 'AI Power User 🚀', width: 340 }) %>
+        <div class="levels">
+          <% LEVELS.forEach(l => { %><span><%= l.emoji %><br><%= l.name.replace('AI ', '') %></span><% }) %>
+        </div>
+      </div>
+      <div class="chip-float" style="top:-14px;left:-18px">📈 Before 42 → After 78</div>
+      <div class="chip-float" style="bottom:22px;right:-16px">🏅 Top 15% of participants</div>
+    </div>
+  </div>
+</header>
+
+<!-- TRAININGS -->
+<section class="block" id="trainings" style="padding-top:2rem">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Training programmes</span>
+      <h2>Join today's training</h2>
+      <p>Registration opens on the training day. Pick your programme, sign up in 30 seconds and take your pre-training AI Literacy assessment.</p>
+    </div>
+    <% if (!trainings.length) { %>
+      <div class="card empty"><div class="big">📅</div><h3>No training is published right now</h3><p>New AI training programmes will appear here on their training date. Check back soon!</p></div>
+    <% } else { %>
+      <div class="grid g3">
+        <% trainings.slice(0, 9).forEach(t => { %>
+          <div class="card training-card <%= t.reg === 'open' ? 'glow' : '' %>">
+            <div class="flex between">
+              <% if (t.reg === 'open') { %><span class="pill ok"><span class="dot live"></span> Registration open</span>
+              <% } else if (t.reg === 'upcoming') { %><span class="pill info">Opens <%= util.fmtDate(t.start_date) %></span>
+              <% } else { %><span class="pill">Completed</span><% } %>
+            </div>
+            <h3><%= t.title %></h3>
+            <div class="meta">
+              <span>📅 <%= util.fmtRange(t.start_date, t.end_date) %></span>
+              <% if (t.venue) { %><span>📍 <%= t.venue %></span><% } %>
+              <% if (t.organizer) { %><span>🏛️ <%= t.organizer %></span><% } %>
+            </div>
+            <% if (t.description) { %><p class="muted small mb-0"><%= t.description.length > 140 ? t.description.slice(0, 140) + '…' : t.description %></p><% } %>
+            <div class="actions">
+              <% if (t.reg === 'open') { %>
+                <a href="/t/<%= t.slug %>" class="btn btn-primary btn-block">Participate →</a>
+              <% } else if (t.reg === 'upcoming') { %>
+                <a href="/t/<%= t.slug %>" class="btn btn-ghost btn-block">View details</a>
+              <% } else { %>
+                <a href="/login" class="btn btn-ghost btn-block">Participant login</a>
+              <% } %>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="block" id="how">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">How it works</span>
+      <h2>Your AI training journey, measured</h2>
+      <p>Based on the pre/post training evaluation model (Kirkpatrick Level 2: Learning) used in recent AI literacy research.</p>
+    </div>
+    <div class="grid g4">
+      <div class="card step"><div class="num">1</div><h3>Register</h3><p class="muted mb-0">Sign up with your name, email and (optional) mobile for the training launched today.</p></div>
+      <div class="card step"><div class="num">2</div><h3>Pre-assessment</h3><p class="muted mb-0">Answer 20 quick questions. Get your baseline AI Literacy Score, level and percentile instantly.</p></div>
+      <div class="card step"><div class="num">3</div><h3>Attend training</h3><p class="muted mb-0">Learn hands-on with MD Hasan Mahfuz: prompting, AI tools, research, data, automation and ethics.</p></div>
+      <div class="card step"><div class="num">4</div><h3>Post-assessment</h3><p class="muted mb-0">Take the meter again and see your improvement by competency. Results are emailed to you.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- DIMENSIONS -->
+<section class="block" id="dimensions">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">What we measure</span>
+      <h2>Five AI literacy competencies</h2>
+      <p>The 20 questions map to five dimensions drawn from workplace AI literacy research, the European DigComp 3.0 framework and UNESCO's AI competency frameworks.</p>
+    </div>
+    <div class="grid g5">
+      <% DIMENSIONS.forEach(d => { const n = QUESTIONS.filter(q => q.dimension === d.key).length; %>
+        <div class="card dim-card">
+          <div class="ico" style="background:<%= d.color %>22;border:1px solid <%= d.color %>55"><%= d.icon %></div>
+          <h3 style="font-size:1.05rem"><%= d.name %></h3>
+          <p class="muted small"><%= d.description %></p>
+          <span class="pill" style="color:<%= d.color %>"><%= n %> questions · <%= n * 5 %> pts</span>
+        </div>
+      <% }) %>
+    </div>
+    <div class="grid g5 mt-3">
+      <% LEVELS.forEach(l => { %>
+        <div class="card center" style="padding:1.1rem">
+          <div style="font-size:1.8rem"><%= l.emoji %></div>
+          <b style="color:<%= l.color %>"><%= l.name %></b>
+          <div class="dim small"><%= l.min %>–<%= l.max %> points</div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<!-- TRAINER -->
+<section class="block" id="trainer">
+  <div class="container">
+    <div class="trainer">
+      <div class="trainer-photo">
+        <img src="/img/trainer.jpg" alt="MD Hasan Mahfuz, AI Trainer" width="340" height="340">
+        <div class="trainer-badge"><b>MD Hasan Mahfuz</b><br><span class="muted">AI Trainer & Consultant · CTO</span></div>
+      </div>
+      <div>
+        <span class="kicker" style="color:var(--brand-2);font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:.8rem">Your AI trainer</span>
+        <h2 class="mt-1">MD Hasan Mahfuz</h2>
+        <p class="muted" style="font-size:1.08rem">Software Entrepreneur · AI Trainer & Consultant · CTO at Link Vision Software Solution. With 18+ years building enterprise software, SaaS platforms and AI-enabled systems across Bangladesh, Malaysia and Cambodia, he has trained more than 1,000 professionals, government officers, doctors, software engineers and university students to use AI with confidence.</p>
+        <div class="trainer-stats">
+          <div><b>19+</b><span>Years experience</span></div>
+          <div><b>1000+</b><span>Professionals trained in AI</span></div>
+          <div><b>25+</b><span>Startups mentored</span></div>
+        </div>
+        <div class="tags">
+          <span class="tag">AI Prompt Engineering</span><span class="tag">ChatGPT / Claude</span><span class="tag">Automation Workflows</span><span class="tag">Data Science</span><span class="tag">JICA-certified TOT</span><span class="tag">PRINCE2 · CSM · ITIL 4</span><span class="tag">NASA Space Apps mentor</span>
+        </div>
+        <ul class="highlights">
+          <li>🏛️ <span><b>AI for Procurement Management & AI-Assisted Project Management</b>: Govt. officers, NAPD & ADB Bangladesh Resident Mission</span></li>
+          <li>🩺 <span><b>AI training for doctors</b>: Dhaka Medical College, Bangladesh Medical University, Bangladesh Society of Medicine, Bangladesh Endocrine Society</span></li>
+          <li>🎓 <span><b>Software Architecture & Agile</b>: JICA · BCC · BASIS, BITM B-TopSE Training of Trainers</span></li>
+        </ul>
+        <div class="flex wrap mt-3">
+          <a href="https://www.hasanmahfuz.site" target="_blank" rel="noopener" class="btn btn-primary">Visit hasanmahfuz.site ↗</a>
+          <a href="https://linkedin.com/in/md-hasan-mahfuz-2805a729/" target="_blank" rel="noopener" class="btn btn-ghost">LinkedIn</a>
+        </div>
+      </div>
+    </div>
+    <div class="gallery">
+      <img loading="lazy" src="https://www.hasanmahfuz.site/images/ADB-Govt%20Officer%20Training-01.jpeg" alt="AI training for government officers" onerror="this.remove()">
+      <img loading="lazy" src="https://www.hasanmahfuz.site/images/DMC-003.jpeg" alt="AI training for doctors at Dhaka Medical College" onerror="this.remove()">
+      <img loading="lazy" src="https://www.hasanmahfuz.site/images/BMU_05.jpeg" alt="AI training at Bangladesh Medical University" onerror="this.remove()">
+      <img loading="lazy" src="https://www.hasanmahfuz.site/images/Gen-AI_leadership-02.jpeg" alt="Generative AI leadership training" onerror="this.remove()">
+    </div>
+  </div>
+</section>
+
+<!-- RESEARCH -->
+<section class="block" id="research">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Built on research</span>
+      <h2>Grounded in recent AI literacy science</h2>
+      <p>The assessment structure, scoring and pre/post impact analytics follow the AI Literacy Assessment Research Blueprint (2024–2026 literature).</p>
+    </div>
+    <div class="grid g2">
+      <div class="card research-item"><div class="idx">01</div><div><b>GLAT: Generative AI Literacy Assessment Test</b><p class="muted small mb-0">Jin, Martinez-Maldonado, Gašević & Yan (2025). A validated 20-item assessment (α = 0.80) that predicts GenAI task performance better than self-rated proficiency.</p></div></div>
+      <div class="card research-item"><div class="idx">02</div><div><b>Generative AI Literacy & Job Performance</b><p class="muted small mb-0">Liu, Zhang & Wei (2025). Five workplace dimensions: technical competence, prompt optimisation, content evaluation, innovative application, ethics.</p></div></div>
+      <div class="card research-item"><div class="idx">03</div><div><b>Assessing AI Literacy: Review of 69 studies</b><p class="muted small mb-0">Ma & Tang (2026). Cognition, application, evaluation and ethics as the most common assessment dimensions.</p></div></div>
+      <div class="card research-item"><div class="idx">04</div><div><b>Teacher Training in the Age of AI</b><p class="muted small mb-0">Frontiers in Education (2025). Pre/post AI literacy measurement with effect sizes: the same learning-gain analytics this meter reports.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="block" id="faq">
+  <div class="narrow">
+    <div class="section-head"><span class="kicker">FAQ</span><h2>Good to know</h2></div>
+    <details class="faq"><summary>How is my score calculated?</summary><p>Each of the 20 questions is worth 5 points (maximum 100). Q1 rewards the breadth of AI tools you use. Your score is also broken down into five competency percentages, and you get a level from AI Curious to AI Champion.</p></details>
+    <details class="faq"><summary>What does the percentile mean?</summary><p>It shows the percentage of AI Literacy Meter participants who scored lower than you in the same assessment phase (pre or post). It compares you with everyone who has taken the meter, not with the whole world population.</p></details>
+    <details class="faq"><summary>When do I take the post-training assessment?</summary><p>When the training is finished, the trainer opens the post-assessment. Log in, open your dashboard and take it. You'll see your before vs after improvement immediately.</p></details>
+    <details class="faq"><summary>Will I receive my results?</summary><p>Yes. Every result is shown on screen and sent to your registered email address, with personalised next steps.</p></details>
+    <details class="faq"><summary>Is my data private?</summary><p>Your answers are used only to calculate your score and to measure the training's impact. Only you and the training admin can see your individual results.</p></details>
+  </div>
+</section>
+
+<section class="block" style="padding-top:1rem">
+  <div class="container">
+    <div class="cta-band">
+      <h2>Ready to find your AI Literacy Score?</h2>
+      <p class="muted" style="font-size:1.1rem">It takes about 4 minutes, and it's fun. 🎯</p>
+      <a href="/participate" class="btn btn-primary btn-lg mt-2">Participate now →</a>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/foot') %>

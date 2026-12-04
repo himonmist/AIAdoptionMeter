@@ -1,0 +1,24 @@
+<%- include('_open') %>
+<div class="page-head"><h1>Participants</h1>
+  <form method="get" class="flex"><input type="search" name="q" value="<%= q %>" placeholder="Search name, email, phone, organisation" style="min-width:300px"><button class="btn btn-ghost">Search</button></form>
+</div>
+<% if (!users.length) { %><div class="card empty"><div class="big">👥</div><h3><%= q ? 'No matches' : 'No participants yet' %></h3></div><% } else { %>
+<div class="table-wrap"><table class="t">
+  <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Organisation</th><th>Trainings</th><th>Assessments</th><th>Latest score</th><th>Registered</th></tr></thead>
+  <tbody>
+  <% users.forEach(u => { %>
+    <tr>
+      <td><a href="/admin/participants/<%= u.id %>"><b><%= u.name %></b></a></td>
+      <td class="small"><%= u.email %></td>
+      <td class="small"><%= u.phone || '' %></td>
+      <td class="small"><%= u.organization || '' %></td>
+      <td><%= u.trainings %></td>
+      <td><%= u.assessments %></td>
+      <td><%= u.latest !== null ? u.latest : '—' %></td>
+      <td class="dim small"><%= util.fmtDate(u.created_at) %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+<%- include('_close') %>

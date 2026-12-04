@@ -1,0 +1,86 @@
+<%- include('partials/head') %>
+<div class="container page">
+  <div class="page-head">
+    <div><div class="muted">Hello 👋</div><h1><%= profile.name %></h1></div>
+    <a href="#profile" class="btn btn-ghost btn-sm" onclick="document.getElementById('profile').open=true">Edit profile</a>
+  </div>
+
+  <% if (openTrainings.length) { %>
+    <div class="card glow mb-3">
+      <div class="flex between wrap">
+        <div><span class="pill ok"><span class="dot live"></span> Open today</span><h3 class="mt-1 mb-0">New training available</h3></div>
+        <div class="flex wrap">
+          <% openTrainings.forEach(t => { %><a href="/t/<%= t.slug %>" class="btn btn-primary btn-sm"><%= t.title %> →</a><% }) %>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
+  <% if (!enrollments.length) { %>
+    <div class="card empty"><div class="big">📚</div><h3>You haven't joined a training yet</h3><p>When a training is open, register for it from the home page.</p><a href="/#trainings" class="btn btn-primary">See trainings</a></div>
+  <% } %>
+
+  <div class="grid" style="gap:1.5rem">
+  <% enrollments.forEach(t => { const gain = t.pre && t.post ? t.post.score - t.pre.score : null; %>
+    <div class="card">
+      <div class="flex between wrap mb-2">
+        <div>
+          <h2 style="font-size:1.45rem;margin:0"><%= t.title %></h2>
+          <div class="muted small">📅 <%= util.fmtRange(t.start_date, t.end_date) %><%= t.venue ? ' · 📍 ' + t.venue : '' %></div>
+        </div>
+        <% if (gain !== null) { %><span class="pill <%= gain >= 0 ? 'ok' : 'bad' %>" style="font-size:.95rem">Improvement: <%= gain >= 0 ? '+' : '' %><%= gain %> points</span><% } %>
+      </div>
+      <div class="grid g2">
+        <!-- PRE -->
+        <div class="card" style="background:var(--panel-2);box-shadow:none">
+          <div class="flex between"><b>① Pre-training assessment</b><% if (t.pre) { %><span class="pill ok">Completed</span><% } %></div>
+          <% if (t.pre) { const L = levelFor(t.pre.score); %>
+            <div class="flex mt-2" style="gap:1.2rem">
+              <div class="g-num" style="font-family:var(--display);font-size:2.8rem;font-weight:700"><%= t.pre.score %><small class="dim" style="font-size:1rem">/100</small></div>
+              <div><div style="color:<%= L.color %>;font-weight:700"><%= L.emoji %> <%= L.name %></div><div class="dim xs"><%= util.fmtDate(t.pre.completed_at) %></div></div>
+            </div>
+            <a href="/result/<%= t.pre.id %>" class="btn btn-ghost btn-sm mt-2">View report</a>
+          <% } else if (t.pre_open && t.status === 'published') { %>
+            <p class="muted small mt-1">Measure your AI literacy before the training starts.</p>
+            <a href="/assess/<%= t.id %>/pre" class="btn btn-primary">Start pre-assessment →</a>
+          <% } else { %>
+            <p class="muted small mt-1">The pre-training assessment is closed.</p>
+          <% } %>
+        </div>
+        <!-- POST -->
+        <div class="card" style="background:var(--panel-2);box-shadow:none">
+          <div class="flex between"><b>② Post-training assessment</b><% if (t.post) { %><span class="pill ok">Completed</span><% } else if (!t.post_open) { %><span class="pill">Locked</span><% } %></div>
+          <% if (t.post) { const L = levelFor(t.post.score); %>
+            <div class="flex mt-2" style="gap:1.2rem">
+              <div style="font-family:var(--display);font-size:2.8rem;font-weight:700"><%= t.post.score %><small class="dim" style="font-size:1rem">/100</small></div>
+              <div><div style="color:<%= L.color %>;font-weight:700"><%= L.emoji %> <%= L.name %></div><div class="dim xs"><%= util.fmtDate(t.post.completed_at) %></div></div>
+            </div>
+            <a href="/result/<%= t.post.id %>" class="btn btn-ghost btn-sm mt-2">View improvement report</a>
+          <% } else if (t.post_open && t.status === 'published') { %>
+            <p class="muted small mt-1">The training is finished. Measure how much you've improved!</p>
+            <a href="/assess/<%= t.id %>/post" class="btn btn-primary">Start post-assessment →</a>
+          <% } else { %>
+            <p class="muted small mt-1">🔒 Opens after the training is finished. Your trainer will unlock it, so check back here.</p>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  <% }) %>
+  </div>
+
+  <details class="faq mt-4" id="profile">
+    <summary>My profile</summary>
+    <form method="post" action="/me/profile" class="mt-2">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="grid g2" style="gap:.8rem">
+        <div class="field"><label>Full name</label><input type="text" name="name" value="<%= profile.name %>" required></div>
+        <div class="field"><label>Email</label><input type="email" value="<%= profile.email %>" disabled></div>
+        <div class="field"><label>Mobile</label><input type="tel" name="phone" value="<%= profile.phone || '' %>"></div>
+        <div class="field"><label>Organisation</label><input type="text" name="organization" value="<%= profile.organization || '' %>"></div>
+        <div class="field"><label>Designation</label><input type="text" name="designation" value="<%= profile.designation || '' %>"></div>
+      </div>
+      <button class="btn btn-primary btn-sm">Save profile</button>
+    </form>
+  </details>
+</div>
+<%- include('partials/foot') %>

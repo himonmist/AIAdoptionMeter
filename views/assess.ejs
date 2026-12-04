@@ -1,0 +1,70 @@
+<%- include('partials/head') %>
+<%
+  const val = (id) => prev[id];
+  const isChecked = (id, v) => { const x = prev[id]; return Array.isArray(x) ? x.includes(v) : x === v; };
+  const dimOf = (k) => DIMENSIONS.find(d => d.key === k);
+%>
+<div class="quiz-wrap">
+  <div class="center mb-2">
+    <span class="pill brand"><%= phase === 'pre' ? '① Pre-training' : '② Post-training' %> · <%= t.title %></span>
+    <h1 class="mt-2" style="font-size:clamp(1.6rem,3.2vw,2.2rem)">AI Literacy Meter</h1>
+    <p class="muted mb-0"><%= phase === 'pre' ? 'Answer honestly: this is your baseline, not an exam. There are no wrong answers!' : 'Welcome back! Answer based on what you know now, after the training.' %></p>
+    <% if (phase === 'post' && !hasPre) { %><p class="small" style="color:var(--warn)">Note: you didn't take the pre-training assessment, so your improvement can't be calculated.</p><% } %>
+  </div>
+
+  <% if (errors.length) { %>
+    <div class="flash error" style="width:auto">⚠️ <span>Please answer all questions<%= errors.some(e => e.endsWith('_text')) ? ' (and name the AI tools where you answered Yes)' : '' %>.</span></div>
+  <% } %>
+
+  <form method="post" action="/assess/<%= t.id %>/<%= phase %>" id="quiz" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="startedAt" value="<%= startedAt %>">
+
+    <div class="quiz-top no-print"><span id="qcount">Question 1 of <%= QUESTIONS.length %></span><span id="qpct">0% complete</span></div>
+    <div class="progress"><div id="qbar"></div></div>
+
+    <% QUESTIONS.forEach((q, i) => { const d = dimOf(q.dimension); const miss = errors.includes(q.id) || errors.includes(q.id + '_text'); %>
+      <div class="q-step <%= i === 0 ? 'active' : '' %>" data-step="<%= i %>" data-q="<%= q.id %>">
+        <div class="card qcard glow" <% if (miss) { %>style="border-color:rgba(248,113,113,.7)"<% } %>>
+          <div class="qdim" style="color:<%= d.color %>"><%= d.icon %> <%= d.short %> · Q<%= q.n %></div>
+          <h2><%= q.text %></h2>
+          <% if (q.hint) { %><p class="muted" style="margin-top:-.8rem"><%= q.hint %></p><% } %>
+
+          <% if (q.type === 'multi') { %>
+            <div class="choices tools">
+              <% q.options.forEach(o => { %>
+                <label class="choice"><input type="checkbox" name="<%= q.id %>" value="<%= o.value %>" <%= isChecked(q.id, o.value) ? 'checked' : '' %> data-other="<%= o.value === 'other' ? '1' : '' %>"><span><i class="ck"></i><%= o.label %></span></label>
+              <% }) %>
+            </div>
+            <div class="field mt-2 other-box <%= isChecked(q.id, 'other') ? '' : 'hide' %>">
+              <label for="<%= q.id %>_other">Which other AI tools? <span class="opt">(comma separated)</span></label>
+              <input type="text" id="<%= q.id %>_other" name="<%= q.id %>_other" value="<%= val(q.id + '_other') || '' %>" placeholder="e.g. Midjourney, Canva AI, Meta AI" maxlength="120">
+            </div>
+          <% } else { %>
+            <div class="choices yn">
+              <label class="choice"><input type="radio" name="<%= q.id %>" value="yes" <%= isChecked(q.id, 'yes') ? 'checked' : '' %>><span><span class="em">👍</span> Yes</span></label>
+              <label class="choice"><input type="radio" name="<%= q.id %>" value="no" <%= isChecked(q.id, 'no') ? 'checked' : '' %>><span><span class="em">🤔</span> No</span></label>
+            </div>
+            <% if (q.type === 'yesnoText') { %>
+              <div class="field mt-2 yes-box <%= isChecked(q.id, 'yes') ? '' : 'hide' %>">
+                <label for="<%= q.id %>_text"><%= q.textLabel %></label>
+                <input type="text" id="<%= q.id %>_text" name="<%= q.id %>_text" value="<%= val(q.id + '_text') || '' %>" placeholder="<%= q.placeholder %>" maxlength="160">
+                <% if (errors.includes(q.id + '_text')) { %><div class="err">Please write the names of the AI tools you used.</div><% } %>
+              </div>
+            <% } %>
+          <% } %>
+        </div>
+      </div>
+    <% }) %>
+
+    <div class="encourage" id="encourage" aria-live="polite"></div>
+    <div class="quiz-nav">
+      <button type="button" class="btn btn-ghost js-only" id="prevBtn">← Back</button>
+      <button type="button" class="btn btn-primary js-only" id="nextBtn">Next →</button>
+      <button type="submit" class="btn btn-primary" id="submitBtn">🎯 See my score</button>
+    </div>
+    <div class="qmap no-print" id="qmap"></div>
+  </form>
+</div>
+<script src="/js/quiz.js?v=1"></script>
+<%- include('partials/foot') %>

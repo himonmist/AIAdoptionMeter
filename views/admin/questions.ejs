@@ -1,0 +1,22 @@
+<%- include('_open') %>
+<div class="page-head"><h1>Question bank & scoring</h1></div>
+<div class="card mb-3">
+  <h3>Scoring method</h3>
+  <ul class="highlights">
+    <li>🎯 <span><b>20 questions × 5 points = 100.</b> AI Literacy Score = sum of points (percentage-correct style, per the Research Blueprint).</span></li>
+    <li>🧰 <span><b>Q1 (AI tools used)</b> rewards breadth: 1 tool = 2 pts, 2 = 3 pts, 3 = 4 pts, 4+ = 5 pts. Each named "Else" tool counts (max 3).</span></li>
+    <li>✅ <span><b>Yes/No questions:</b> Yes = 5 pts, No = 0. For Q5 & Q6, "Yes" requires naming the AI tools used.</span></li>
+    <li>📊 <span><b>Competency scores</b> = % of available points earned within each of the five dimensions.</span></li>
+    <li>📈 <span><b>Percentile</b> = mid-rank percentile among all participants in the same phase (pre or post), platform-wide and per batch.</span></li>
+    <li>🏅 <span><b>Levels:</b> <%= LEVELS.map(l => l.emoji + ' ' + l.name + ' ' + l.min + '–' + l.max).join(' · ') %></span></li>
+  </ul>
+</div>
+<% DIMENSIONS.forEach(d => { const qs = QUESTIONS.filter(q => q.dimension === d.key); %>
+  <div class="card mb-2">
+    <div class="flex between wrap"><h3 class="mb-0" style="color:<%= d.color %>"><%= d.icon %> <%= d.name %></h3><span class="pill"><%= qs.length %> questions · <%= qs.length * 5 %> pts</span></div>
+    <p class="muted small"><%= d.description %></p>
+    <% qs.forEach(q => { %><div class="ctrl-row small"><span><b class="dim">Q<%= q.n %></b> &nbsp;<%= q.text %></span><span class="pill"><%= q.type === 'multi' ? 'Multiple choice' : q.type === 'yesnoText' ? 'Yes/No + tool names' : 'Yes/No' %></span></div><% }) %>
+  </div>
+<% }) %>
+<p class="disclaimer">Edit <code>src/questions.js</code> to change wording, dimension mapping or levels. Research note: self-reported Yes/No items measure awareness and use; the Blueprint recommends adding knowledge-check items and parallel Form A/B in Version 2.</p>
+<%- include('_close') %>

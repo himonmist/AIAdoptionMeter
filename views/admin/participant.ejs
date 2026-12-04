@@ -1,0 +1,40 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div><a href="/admin/participants" class="small">← Participants</a><h1 class="mt-1"><%= u.name %></h1>
+  <div class="muted small">✉️ <%= u.email %><%= u.phone ? ' · 📱 ' + u.phone : '' %><%= u.organization ? ' · 🏢 ' + u.organization : '' %><%= u.designation ? ' · ' + u.designation : '' %></div>
+  <div class="dim xs">Registered <%= util.fmtDate(u.created_at) %><%= u.last_login_at ? ' · last login ' + util.fmtDate(u.last_login_at) : '' %></div></div>
+</div>
+<h3>Assessments</h3>
+<% if (!assessments.length) { %><div class="card muted">No assessments completed yet.</div><% } else { %>
+<div class="table-wrap"><table class="t">
+  <thead><tr><th>Training</th><th>Phase</th><th>Score</th><th>Level</th><th>Competencies</th><th>Completed</th><th>Email</th><th></th></tr></thead>
+  <tbody>
+  <% assessments.forEach(a => { const L = levelFor(a.score); %>
+    <tr>
+      <td class="small"><a href="/admin/trainings/<%= a.training_id %>"><%= a.training_title %></a></td>
+      <td><span class="pill <%= a.phase === 'post' ? 'brand' : 'info' %>"><%= a.phase %></span></td>
+      <td><a href="/result/<%= a.id %>" class="score-chip"><%= a.score %></a></td>
+      <td class="small"><%= L.emoji %> <%= L.name %></td>
+      <td class="xs dim"><%= DIMENSIONS.map(d => d.short + ' ' + a.dimensions[d.key] + '%').join(' · ') %></td>
+      <td class="dim small"><%= util.fmtDate(a.completed_at) %></td>
+      <td><span class="pill <%= a.email_status === 'sent' ? 'ok' : a.email_status === 'failed' ? 'bad' : '' %>"><%= a.email_status || '—' %></span></td>
+      <td style="white-space:nowrap">
+        <form method="post" action="/admin/assessments/<%= a.id %>/resend" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm">Resend email</button></form>
+        <form method="post" action="/admin/assessments/<%= a.id %>/delete" style="display:inline" data-confirm="Delete this assessment so the participant can retake it?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-sm">Reset</button></form>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+<div class="grid g2 mt-3">
+  <div><h3>Activity</h3><div class="card">
+    <% if (!activity.length) { %><p class="muted small">No activity.</p><% } %>
+    <% activity.forEach(r => { %><div class="ctrl-row small"><span><code><%= r.action %></code> <span class="dim"><%= r.detail || '' %></span></span><span class="dim xs" style="white-space:nowrap"><%= util.fmtDate(r.created_at) %></span></div><% }) %>
+  </div></div>
+  <div><h3>Emails</h3><div class="card">
+    <% if (!emails.length) { %><p class="muted small">No emails.</p><% } %>
+    <% emails.forEach(e => { %><div class="ctrl-row small"><a href="/admin/emails/<%= e.id %>" target="_blank"><%= e.subject %></a><span class="pill <%= e.status === 'sent' ? 'ok' : e.status === 'failed' ? 'bad' : '' %>"><%= e.status %></span></div><% }) %>
+  </div></div>
+</div>
+<%- include('_close') %>

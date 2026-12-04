@@ -1,0 +1,12 @@
+<%- include('partials/head') %>
+<div class="auth-card card glow">
+  <div class="center mb-2"><div style="font-size:2.4rem">👋</div><h1 style="font-size:1.9rem">Welcome back</h1><p class="muted">Log in to take your assessment and see your results.</p></div>
+  <form method="post" action="/login">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label for="email">Email address</label><input type="email" id="email" name="email" value="<%= email %>" required autocomplete="email" autofocus></div>
+    <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" required autocomplete="current-password"></div>
+    <button class="btn btn-primary btn-block btn-lg">Log in</button>
+  </form>
+  <div class="flex between mt-2 small"><a href="/forgot">Forgot password?</a><a href="/participate">New here? Register →</a></div>
+</div>
+<%- include('partials/foot') %>

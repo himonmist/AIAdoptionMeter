@@ -1,0 +1,30 @@
+<%- include('_open') %>
+<div class="page-head"><h1><%= t.id ? 'Edit training' : 'Create training' %></h1><% if (t.id) { %><a href="/admin/trainings/<%= t.id %>" class="btn btn-ghost btn-sm">← Back</a><% } %></div>
+<form method="post" action="<%= t.id ? '/admin/trainings/' + t.id : '/admin/trainings' %>" class="card" style="max-width:820px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="field <%= errors.title ? 'has-err' : '' %>"><label for="title">Training name</label><input type="text" id="title" name="title" value="<%= t.title || '' %>" required placeholder="e.g. AI for Procurement Management – Batch 31"><% if (errors.title) { %><div class="err"><%= errors.title %></div><% } %></div>
+  <div class="grid g2" style="gap:1rem">
+    <div class="field <%= errors.start_date ? 'has-err' : '' %>"><label for="start_date">Training date (start)</label><input type="date" id="start_date" name="start_date" value="<%= t.start_date || '' %>" required><% if (errors.start_date) { %><div class="err"><%= errors.start_date %></div><% } %></div>
+    <div class="field <%= errors.end_date ? 'has-err' : '' %>"><label for="end_date">End date <span class="opt">(same day for 1-day training)</span></label><input type="date" id="end_date" name="end_date" value="<%= t.end_date || '' %>"><% if (errors.end_date) { %><div class="err"><%= errors.end_date %></div><% } %></div>
+    <div class="field"><label for="organizer">Organiser / client <span class="opt">(optional)</span></label><input type="text" id="organizer" name="organizer" value="<%= t.organizer || '' %>" placeholder="e.g. NAPD & ADB"></div>
+    <div class="field"><label for="venue">Venue <span class="opt">(optional)</span></label><input type="text" id="venue" name="venue" value="<%= t.venue || '' %>" placeholder="e.g. NAPD, Nilkhet, Dhaka"></div>
+  </div>
+  <div class="field"><label for="description">Description <span class="opt">(optional, shown on the registration page)</span></label><textarea id="description" name="description" placeholder="What participants will learn…"><%= t.description || '' %></textarea></div>
+  <div class="field"><label for="reg_mode">Registration link</label>
+    <select id="reg_mode" name="reg_mode">
+      <option value="auto" <%= t.reg_mode === 'auto' ? 'selected' : '' %>>Show automatically on the training date(s) (recommended)</option>
+      <option value="open" <%= t.reg_mode === 'open' ? 'selected' : '' %>>Open now (regardless of date)</option>
+      <option value="closed" <%= t.reg_mode === 'closed' ? 'selected' : '' %>>Closed</option>
+    </select>
+    <div class="hint">Dates use the <%= util.TZ %> time zone. Registration is only visible once the training is published.</div>
+  </div>
+  <div class="flex wrap mt-2">
+    <% if (t.id) { %>
+      <button class="btn btn-primary">Save changes</button>
+    <% } else { %>
+      <button class="btn btn-primary" name="publish" value="1">🚀 Create & publish</button>
+      <button class="btn btn-ghost" name="publish" value="0">Save as draft</button>
+    <% } %>
+  </div>
+</form>
+<%- include('_close') %>

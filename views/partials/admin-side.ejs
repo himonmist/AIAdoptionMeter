@@ -1,0 +1,12 @@
+<aside class="admin-side">
+  <div class="sep">Manage</div>
+  <a href="/admin" class="<%= apath === '/' ? 'active' : '' %>">📊 Dashboard</a>
+  <a href="/admin/trainings/new" class="<%= apath === '/trainings/new' ? 'active' : '' %>">➕ New training</a>
+  <a href="/admin/participants" class="<%= apath.startsWith('/participants') ? 'active' : '' %>">👥 Participants</a>
+  <div class="sep">Records</div>
+  <a href="/admin/activities" class="<%= apath === '/activities' ? 'active' : '' %>">🕒 Activity log</a>
+  <a href="/admin/emails" class="<%= apath === '/emails' ? 'active' : '' %>">✉️ Email outbox</a>
+  <div class="sep">Configure</div>
+  <a href="/admin/questions" class="<%= apath === '/questions' ? 'active' : '' %>">🧩 Questions & scoring</a>
+  <a href="/admin/settings" class="<%= apath === '/settings' ? 'active' : '' %>">⚙️ Settings</a>
+</aside>

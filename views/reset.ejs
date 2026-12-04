@@ -1,0 +1,10 @@
+<%- include('partials/head') %>
+<div class="auth-card card">
+  <h1 style="font-size:1.8rem">Set a new password</h1>
+  <form method="post" action="/reset/<%= token %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label for="password">New password</label><input type="password" id="password" name="password" required minlength="6" autocomplete="new-password" autofocus></div>
+    <button class="btn btn-primary btn-block">Save password</button>
+  </form>
+</div>
+<%- include('partials/foot') %>
