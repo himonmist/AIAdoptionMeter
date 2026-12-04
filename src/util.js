@@ -10,6 +10,8 @@ function today(now = new Date()) {
 
 function fmtDate(iso) {
   if (!iso) return '';
+  if (iso instanceof Date) return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(iso);
+  iso = String(iso);
   const d = new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso.replace(' ', 'T') + 'Z');
   if (Number.isNaN(d.getTime())) return iso;
   const opts = iso.length === 10

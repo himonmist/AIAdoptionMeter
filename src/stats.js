@@ -34,12 +34,12 @@ function parseRow(a) {
 }
 
 /** Global percentile (across every participant on the platform) for a phase. */
-function globalPercentile(score, phase) {
-  const scores = all('SELECT score FROM assessments WHERE phase = ?', phase).map((r) => r.score);
+async function globalPercentile(score, phase) {
+  const scores = (await all('SELECT score FROM assessments WHERE phase = ?', phase)).map((r) => r.score);
   return { percentile: percentileRank(score, scores), n: scores.length };
 }
-function batchPercentile(score, trainingId, phase) {
-  const scores = all('SELECT score FROM assessments WHERE training_id = ? AND phase = ?', trainingId, phase).map((r) => r.score);
+async function batchPercentile(score, trainingId, phase) {
+  const scores = (await all('SELECT score FROM assessments WHERE training_id = ? AND phase = ?', trainingId, phase)).map((r) => r.score);
   return { percentile: percentileRank(score, scores), n: scores.length };
 }
 
@@ -53,14 +53,14 @@ function effectLabel(d) {
 }
 
 /** Full analytics for one training batch (Kirkpatrick Level 2 – Learning). */
-function trainingAnalytics(trainingId) {
-  const rows = all(
+async function trainingAnalytics(trainingId) {
+  const rows = await all(
     `SELECT u.id AS user_id, u.name, u.email, u.phone, u.organization, u.designation, e.created_at AS enrolled_at
        FROM enrollments e JOIN users u ON u.id = e.user_id
-      WHERE e.training_id = ? ORDER BY u.name COLLATE NOCASE`,
+      WHERE e.training_id = ? ORDER BY lower(u.name)`,
     trainingId
   );
-  const assess = all('SELECT * FROM assessments WHERE training_id = ?', trainingId).map(parseRow);
+  const assess = (await all('SELECT * FROM assessments WHERE training_id = ?', trainingId)).map(parseRow);
   const byUser = {};
   for (const a of assess) {
     byUser[a.user_id] = byUser[a.user_id] || {};
@@ -155,16 +155,16 @@ function trainingAnalytics(trainingId) {
   };
 }
 
-function platformStats() {
-  const s = one(
+async function platformStats() {
+  const s = await one(
     `SELECT (SELECT COUNT(*) FROM users) AS users,
             (SELECT COUNT(*) FROM trainings WHERE status = 'published') AS trainings,
             (SELECT COUNT(*) FROM assessments) AS assessments,
-            (SELECT ROUND(AVG(score),1) FROM assessments WHERE phase='pre') AS pre_avg,
-            (SELECT ROUND(AVG(score),1) FROM assessments WHERE phase='post') AS post_avg`
+            (SELECT ROUND(AVG(score)::numeric,1) FROM assessments WHERE phase='pre') AS pre_avg,
+            (SELECT ROUND(AVG(score)::numeric,1) FROM assessments WHERE phase='post') AS post_avg`
   );
-  const g = one(
-    `SELECT ROUND(AVG(b.score - a.score),1) AS gain, COUNT(*) AS n
+  const g = await one(
+    `SELECT ROUND(AVG(b.score - a.score)::numeric,1) AS gain, COUNT(*) AS n
        FROM assessments a JOIN assessments b
          ON a.user_id = b.user_id AND a.training_id = b.training_id AND a.phase='pre' AND b.phase='post'`
   );

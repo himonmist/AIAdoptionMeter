@@ -2,7 +2,7 @@
 // Seeds a demo training with participants and pre/post results so the analytics can be explored.
 // Usage: npm run seed:demo
 const bcrypt = require('bcryptjs');
-const { one, run, tx } = require('../src/db');
+const { tx } = require('../src/db');
 const { QUESTIONS, AI_TOOLS } = require('../src/questions');
 const { scoreAnswers, badgesFor } = require('../src/scoring');
 const util = require('../src/util');
@@ -29,39 +29,38 @@ function makeAnswers(p) {
   return a;
 }
 
-tx(() => {
+tx(async (db) => {
   const d = util.today();
   const slug = 'demo-ai-for-professionals-' + d;
-  if (one('SELECT 1 FROM trainings WHERE slug = ?', slug)) {
+  if (await db.one('SELECT 1 FROM trainings WHERE slug = ?', slug)) {
     console.log('Demo training already exists:', slug);
     return;
   }
-  const t = run(
+  const tid = await db.insert(
     `INSERT INTO trainings (title, slug, description, organizer, venue, start_date, end_date, status, reg_mode, pre_open, post_open, published_at)
-     VALUES (?,?,?,?,?,?,?, 'published', 'open', 1, 1, datetime('now'))`,
+     VALUES (?,?,?,?,?,?,?, 'published', 'open', 1, 1, now())`,
     'Demo: Generative AI for Professionals', slug,
     'Hands-on training on prompting, AI research tools, data analysis, presentations, automation and responsible AI.',
     'Demo Organisation', 'Dhaka, Bangladesh', d, d
   );
-  const tid = Number(t.lastInsertRowid);
   const hash = bcrypt.hashSync('demo1234', 10);
-  names.forEach((name, i) => {
+  for (const [i, name] of names.entries()) {
     const email = name.toLowerCase().replace(/[^a-z]+/g, '.') + '@demo.example';
-    let u = one('SELECT id FROM users WHERE email = ?', email);
-    if (!u) u = { id: Number(run('INSERT INTO users (name, email, phone, organization, designation, password_hash) VALUES (?,?,?,?,?,?)', name, email, '+8801' + String(700000000 + i * 1234567).slice(0, 9), orgs[i % orgs.length], i % 3 ? 'Officer' : 'Manager', hash).lastInsertRowid) };
-    run('INSERT OR IGNORE INTO enrollments (user_id, training_id) VALUES (?,?)', u.id, tid);
+    let u = await db.one('SELECT id FROM users WHERE email = ?', email);
+    if (!u) u = { id: await db.insert('INSERT INTO users (name, email, phone, organization, designation, password_hash) VALUES (?,?,?,?,?,?)', name, email, '+8801' + String(700000000 + i * 1234567).slice(0, 9), orgs[i % orgs.length], i % 3 ? 'Officer' : 'Manager', hash) };
+    await db.run('INSERT INTO enrollments (user_id, training_id) VALUES (?,?) ON CONFLICT DO NOTHING', u.id, tid);
     const base = 0.15 + rand() * 0.45;
     const preA = makeAnswers(base);
     const preR = scoreAnswers(preA);
-    run(`INSERT INTO assessments (user_id, training_id, phase, answers, per_question, dimensions, score, level, badges, duration_sec, email_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    await db.run(`INSERT INTO assessments (user_id, training_id, phase, answers, per_question, dimensions, score, level, badges, duration_sec, email_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       u.id, tid, 'pre', JSON.stringify(preA), JSON.stringify(preR.perQuestion), JSON.stringify(preR.dimensions), preR.score, preR.level.key, JSON.stringify(badgesFor(preA, preR, null)), 180 + Math.round(rand() * 200), 'logged');
     if (i < names.length - 3) {
       const postA = makeAnswers(Math.min(0.97, base + 0.2 + rand() * 0.35));
       const postR = scoreAnswers(postA);
-      run(`INSERT INTO assessments (user_id, training_id, phase, answers, per_question, dimensions, score, level, badges, duration_sec, email_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      await db.run(`INSERT INTO assessments (user_id, training_id, phase, answers, per_question, dimensions, score, level, badges, duration_sec, email_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
         u.id, tid, 'post', JSON.stringify(postA), JSON.stringify(postR.perQuestion), JSON.stringify(postR.dimensions), postR.score, postR.level.key, JSON.stringify(badgesFor(postA, postR, preR)), 150 + Math.round(rand() * 150), 'logged');
     }
-  });
-  run("INSERT INTO activities (actor_type, action, detail, training_id) VALUES ('system','seed_demo',?,?)", `Seeded ${names.length} demo participants`, tid);
+  }
+  await db.run("INSERT INTO activities (actor_type, action, detail, training_id) VALUES ('system','seed_demo',?,?)", `Seeded ${names.length} demo participants`, tid);
   console.log(`Seeded demo training "${slug}" with ${names.length} participants (password: demo1234).`);
-});
+}).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

@@ -44,8 +44,8 @@ async function sendMail({ to, subject, html, assessmentId = null }) {
       console.error('Email failed:', e.message);
     }
   }
-  run('INSERT INTO emails (to_email, subject, html, status, error, assessment_id) VALUES (?,?,?,?,?,?)', to, subject, html, status, error, assessmentId);
-  if (assessmentId) run('UPDATE assessments SET email_status = ? WHERE id = ?', status, assessmentId);
+  await run('INSERT INTO emails (to_email, subject, html, status, error, assessment_id) VALUES (?,?,?,?,?,?)', to, subject, html, status, error, assessmentId);
+  if (assessmentId) await run('UPDATE assessments SET email_status = ? WHERE id = ?', status, assessmentId);
   return { status, error };
 }
 
@@ -100,12 +100,12 @@ function resultEmail({ user, training, assessment, pre, percentile, resultUrl })
 
 async function sendResultEmail(assessmentId, baseUrl, extra = {}) {
   const { parseRow, globalPercentile } = require('./stats');
-  const a = parseRow(one('SELECT * FROM assessments WHERE id = ?', assessmentId));
+  const a = parseRow(await one('SELECT * FROM assessments WHERE id = ?', assessmentId));
   if (!a) return null;
-  const user = one('SELECT * FROM users WHERE id = ?', a.user_id);
-  const training = one('SELECT * FROM trainings WHERE id = ?', a.training_id);
-  const pre = a.phase === 'post' ? parseRow(one("SELECT * FROM assessments WHERE user_id = ? AND training_id = ? AND phase = 'pre'", a.user_id, a.training_id)) : null;
-  const { percentile } = globalPercentile(a.score, a.phase);
+  const user = await one('SELECT * FROM users WHERE id = ?', a.user_id);
+  const training = await one('SELECT * FROM trainings WHERE id = ?', a.training_id);
+  const pre = a.phase === 'post' ? parseRow(await one("SELECT * FROM assessments WHERE user_id = ? AND training_id = ? AND phase = 'pre'", a.user_id, a.training_id)) : null;
+  const { percentile } = await globalPercentile(a.score, a.phase);
   const { subject, html } = resultEmail({ user, training, assessment: a, pre, percentile, resultUrl: `${baseUrl}/result/${a.id}`, ...extra });
   return sendMail({ to: user.email, subject, html, assessmentId: a.id });
 }

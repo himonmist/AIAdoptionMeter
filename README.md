@@ -48,7 +48,7 @@ Built on the *Research Blueprint: AI Literacy Assessment & Training Impact Measu
 > Research note: the 20 questions are self-reported (Yes/No). The Blueprint recommends that Version 2 add knowledge-check items and parallel Form A/B tests for stronger validity.
 
 ## Run locally
-Requires **Node.js 22.13+** (it uses the built-in `node:sqlite`, so there's no database server to install).
+Requires **Node.js 22+**. Without `DATABASE_URL`, the app uses an embedded Postgres (PGlite) stored in `data/pglite`, so no database server is needed for development.
 
 ```bash
 npm install
@@ -60,8 +60,17 @@ npm test
 If `ADMIN_PASSWORD` is not set, a random admin password is printed to the console on first start.
 
 ## Deploy
-- **Any Node host or VPS** (e.g. Hostinger VPS, Render, Railway): set the environment variables from `.env.example`, run `npm ci && npm start`, and keep the `data/` folder on persistent storage.
-- **Docker**: `docker build -t ai-literacy-meter . && docker run -p 3000:3000 -v alm-data:/app/data --env-file .env ai-literacy-meter`
+
+### Vercel + Neon (production setup)
+- `api/index.js` exports the Express app as a Vercel serverless function. `vercel.json` routes every request to it and serves `public/` from the CDN (region `sin1`, Singapore).
+- The database is **Neon Postgres**. Set `DATABASE_URL` to the **pooled** connection string (`...-pooler...neon.tech/neondb?sslmode=require`). Tables are created automatically on first request.
+- Vercel environment variables: `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `APP_TIMEZONE=Asia/Dhaka`, `COOKIE_SECURE=true`, optionally `APP_URL` and the `SMTP_*` settings.
+- Deploy with `vercel deploy --prod`, or connect the GitHub repo in the Vercel dashboard so every push deploys automatically.
+- Result emails are sent before the response returns, because serverless functions stop after responding.
+
+### Other hosts
+- **Any Node host or VPS** (e.g. Hostinger VPS, Render, Railway): set the environment variables from `.env.example`, run `npm ci && npm start` with `DATABASE_URL` pointing to Postgres.
+- **Docker**: `docker build -t ai-literacy-meter . && docker run -p 3000:3000 --env-file .env ai-literacy-meter`
 - Serve over HTTPS and set `COOKIE_SECURE=true`, `APP_URL` and a long `SESSION_SECRET`.
 
 ### Email

@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const express = require('express');
 const cookieSession = require('cookie-session');
 const bcrypt = require('bcryptjs');
-const { one, run } = require('./db');
+const { one, run, ready } = require('./db');
 const util = require('./util');
 const { DIMENSIONS, QUESTIONS, LEVELS, levelFor } = require('./questions');
 const { BADGES } = require('./scoring');
@@ -16,19 +16,21 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 // ---- Admin bootstrap -------------------------------------------------------
-(function ensureAdmin() {
-  const count = one('SELECT COUNT(*) AS n FROM admins').n;
+let bootPromise = null;
+async function ensureAdmin() {
+  await ready();
+  const count = (await one('SELECT COUNT(*) AS n FROM admins')).n;
   if (count > 0) return;
-  const email = process.env.ADMIN_EMAIL || 'admin@ailiteracymeter.local';
+  const email = (process.env.ADMIN_EMAIL || 'admin@ailiteracymeter.local').toLowerCase();
   const generated = !process.env.ADMIN_PASSWORD;
   const password = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
-  run('INSERT INTO admins (name, email, password_hash) VALUES (?,?,?)', process.env.ADMIN_NAME || 'MD Hasan Mahfuz', email, bcrypt.hashSync(password, 10));
+  await run('INSERT INTO admins (name, email, password_hash) VALUES (?,?,?) ON CONFLICT (email) DO NOTHING', process.env.ADMIN_NAME || 'MD Hasan Mahfuz', email, bcrypt.hashSync(password, 10));
   console.log('──────────────────────────────────────────────');
   console.log(' Admin account created');
   console.log(`   Email:    ${email}`);
   if (generated) console.log(`   Password: ${password}   (change it in Admin → Settings)`);
   console.log('──────────────────────────────────────────────');
-})();
+}
 
 const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
   if (process.env.NODE_ENV === 'production') console.warn('WARNING: SESSION_SECRET is not set. Sessions will reset on restart.');
@@ -55,8 +57,19 @@ app.use(
   })
 );
 
+// Make sure the database schema and first admin exist (once per process / serverless instance)
+app.use(async (req, res, next) => {
+  try {
+    if (!bootPromise) bootPromise = ensureAdmin().catch((e) => { bootPromise = null; throw e; });
+    await bootPromise;
+    next();
+  } catch (e) {
+    next(e);
+  }
+});
+
 // CSRF token + flash + common locals
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   if (!req.session.csrf) req.session.csrf = util.randomToken(16);
   res.locals.csrf = req.session.csrf;
   res.locals.flash = req.session.flash || null;
@@ -64,8 +77,8 @@ app.use((req, res, next) => {
   req.flash = (type, msg) => {
     req.session.flash = { type, msg };
   };
-  res.locals.user = req.session.uid ? one('SELECT id, name, email FROM users WHERE id = ?', req.session.uid) : null;
-  res.locals.admin = req.session.aid ? one('SELECT id, name, email FROM admins WHERE id = ?', req.session.aid) : null;
+  res.locals.user = req.session.uid ? await one('SELECT id, name, email FROM users WHERE id = ?', req.session.uid) : null;
+  res.locals.admin = req.session.aid ? await one('SELECT id, name, email FROM admins WHERE id = ?', req.session.aid) : null;
   if (req.session.uid && !res.locals.user) req.session.uid = null;
   if (req.session.aid && !res.locals.admin) req.session.aid = null;
   res.locals.path = req.path;
