@@ -30,6 +30,21 @@
         </div>
         <% if (gain !== null) { %><span class="pill <%= gain >= 0 ? 'ok' : 'bad' %>" style="font-size:.95rem">Improvement: <%= gain >= 0 ? '+' : '' %><%= gain %> points</span><% } %>
       </div>
+      <% if (t.course) { const c = t.course; %>
+        <div class="course-strip <%= t.pre ? '' : 'locked' %>">
+          <div class="cs-icon"><%= t.pre ? '📚' : '🔒' %></div>
+          <div class="grow">
+            <b>Course materials</b> <span class="dim small">· <%= c.lessons %> lesson<%= c.lessons === 1 ? '' : 's' %><%= c.quizzes ? ' · ' + c.quizzes + ' quiz' + (c.quizzes === 1 ? '' : 'zes') : '' %></span>
+            <% if (t.pre) { %>
+              <div class="progress mt-1" style="height:8px"><div class="progress-bar" style="width:<%= c.pct %>%"></div></div>
+              <div class="dim xs mt-1"><%= c.completed %> of <%= c.total %> completed · <%= c.pct %>%</div>
+            <% } else { %>
+              <div class="muted small">Complete the pre-training assessment to unlock the training materials.</div>
+            <% } %>
+          </div>
+          <% if (t.pre) { %><a href="/learn/<%= t.id %>" class="btn btn-primary btn-sm"><%= c.completed ? 'Continue learning →' : 'Start learning →' %></a><% } else if (t.pre_open && t.status === 'published') { %><a href="/assess/<%= t.id %>/pre" class="btn btn-ghost btn-sm">Take pre-assessment</a><% } %>
+        </div>
+      <% } %>
       <div class="grid g2">
         <!-- PRE -->
         <div class="card" style="background:var(--panel-2);box-shadow:none">

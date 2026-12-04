@@ -6,6 +6,7 @@ const { requireUser } = require('../src/auth');
 const { parseAnswers, scoreAnswers, badgesFor, recommendations } = require('../src/scoring');
 const { parseRow, globalPercentile, batchPercentile } = require('../src/stats');
 const { sendResultEmail } = require('../src/mailer');
+const { curriculum } = require('../src/course');
 
 const router = express.Router();
 
@@ -17,10 +18,15 @@ router.get('/me', requireUser, async (req, res) => {
     uid
   );
   const done = await all('SELECT id, training_id, phase, score, level, completed_at FROM assessments WHERE user_id = ?', uid);
-  const enrollments = rows.map((t) => {
+  const enrollments = [];
+  for (const t of rows) {
     const a = done.filter((x) => x.training_id === t.id);
-    return { ...t, pre: a.find((x) => x.phase === 'pre') || null, post: a.find((x) => x.phase === 'post') || null };
-  });
+    const c = t.status === 'draft' ? null : await curriculum(t.id, { userId: uid });
+    enrollments.push({
+      ...t, pre: a.find((x) => x.phase === 'pre') || null, post: a.find((x) => x.phase === 'post') || null,
+      course: c && c.total ? { total: c.total, completed: c.completed, pct: c.pct, lessons: c.flat.filter((i) => i.type === 'material').length, quizzes: c.flat.filter((i) => i.type === 'quiz').length } : null,
+    });
+  }
   const enrolledIds = new Set(enrollments.map((e) => e.id));
   const openTrainings = (await all("SELECT * FROM trainings WHERE status = 'published'"))
     .filter((t) => !enrolledIds.has(t.id) && util.registrationState(t) === 'open');
@@ -153,7 +159,10 @@ router.get('/result/:id', async (req, res) => {
   const post = a.phase === 'pre' ? await one("SELECT id, score FROM assessments WHERE user_id = ? AND training_id = ? AND phase = 'post'", a.user_id, a.training_id) : null;
   const global = await globalPercentile(a.score, a.phase);
   const batch = await batchPercentile(a.score, a.training_id, a.phase);
+  const own = res.locals.user && res.locals.user.id === a.user_id;
+  const courseTotal = a.phase === 'pre' && own && t.status !== 'draft' ? (await curriculum(a.training_id)).total : 0;
   res.render('result', {
+    courseTotal,
     title: `My AI Literacy Score: ${a.score}/100`,
     a, t, pre, post, person, global, batch,
     recs: recommendations(a.dimensions, 3),

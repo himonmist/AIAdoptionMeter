@@ -1,0 +1,18 @@
+<%# Training program + topic picker. Locals: trainings (with topics), sel = { training_id, topic_id }, allowLibrary (default true) %>
+<% const lib = typeof allowLibrary === 'undefined' ? true : allowLibrary; %>
+<div class="placement">
+  <div class="field">
+    <label>Training program</label>
+    <select name="training_id" data-placement-training <%= lib ? '' : 'required' %>>
+      <% if (lib) { %><option value="">— Keep in library (assign later) —</option><% } else { %><option value="">— Select a training program —</option><% } %>
+      <% trainings.forEach(t => { %><option value="<%= t.id %>" <%= sel.training_id === t.id ? 'selected' : '' %>><%= t.title %> · <%= util.fmtDate(t.start_date) %><%= t.status !== 'published' ? ' (' + t.status + ')' : '' %></option><% }) %>
+    </select>
+  </div>
+  <div class="field" data-placement-topic-wrap>
+    <label>Topic / section</label>
+    <select name="topic_id" data-placement-topic data-selected="<%= sel.topic_id || '' %>"></select>
+    <input type="text" name="new_topic" class="mt-1 hide" maxlength="160" placeholder="New topic name, e.g. Module 2 – AI tools at work" data-placement-new>
+    <div class="hint">Topics group materials like chapters in a course.</div>
+  </div>
+  <script type="application/json" data-placement-data><%- JSON.stringify(trainings.map(t => ({ id: t.id, topics: t.topics }))).replace(/</g, '\\u003c') %></script>
+</div>

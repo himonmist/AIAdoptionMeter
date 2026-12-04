@@ -1,0 +1,76 @@
+<%- include('_open') %>
+<% const isNew = !q.id; const L = 'ABCDEF'; %>
+<div class="page-head">
+  <div>
+    <a href="<%= q.training_id ? '/admin/content/t/' + q.training_id : '/admin/content' %>" class="muted small">← Back to course</a>
+    <h1 class="mt-1">📝 <%= isNew ? 'New quiz' : q.title %></h1>
+    <div class="muted small">A short multiple-choice check. Participants see their score and the correct answers with explanations right after submitting.</div>
+  </div>
+  <% if (!isNew) { %><a class="btn btn-ghost btn-sm" target="_blank" href="/learn/<%= q.training_id %>?item=q<%= q.id %>">👁️ Preview</a><% } %>
+</div>
+
+<% if (errors.length) { %><div class="card mb-3" style="border-color:rgba(248,113,113,.5)"><b>Please fix:</b><ul class="small m-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div><% } %>
+
+<form method="post" action="/admin/content/quiz<%= isNew ? '' : '/' + q.id %>" id="quiz-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="two-col">
+    <div class="card">
+      <div class="field"><label>Quiz title</label><input type="text" name="title" value="<%= q.title %>" required maxlength="200" placeholder="e.g. Quick check: Prompting basics"></div>
+      <div class="field"><label>Instructions <span class="opt">(optional)</span></label><textarea name="description" rows="2" maxlength="1000"><%= q.description || '' %></textarea></div>
+    </div>
+    <div class="card">
+      <%- include('_placement', { sel: { training_id: q.training_id, topic_id: q.topic_id }, allowLibrary: false }) %>
+      <div class="flex wrap">
+        <div class="field m-0"><label>Pass mark (%)</label><input type="number" name="pass_pct" value="<%= q.pass_pct %>" min="0" max="100" style="width:110px"></div>
+        <label class="check"><input type="checkbox" name="published" value="1" <%= q.published ? 'checked' : '' %>> Visible to participants</label>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="mt-3">Questions</h3>
+  <div id="questions">
+    <% questions.forEach((qq, i) => { %>
+      <div class="card qb" data-q>
+        <div class="flex between mb-1"><b class="qb-no">Question <%= i + 1 %></b><button type="button" class="icon-btn" data-remove-q title="Remove question">🗑️</button></div>
+        <div class="field"><textarea name="questions[<%= i %>][question]" rows="2" placeholder="Type the question…" maxlength="1000"><%= qq.question %></textarea></div>
+        <div class="qb-options" data-options>
+          <% qq.options.forEach((o, k) => { %>
+            <div class="qb-opt" data-opt>
+              <label class="qb-correct" title="Mark as the correct answer"><input type="radio" name="questions[<%= i %>][correct]" value="<%= k %>" <%= qq.correct === k ? 'checked' : '' %>><span><%= L[k] %></span></label>
+              <input type="text" name="questions[<%= i %>][options][<%= k %>]" value="<%= o %>" placeholder="Answer option" maxlength="300">
+              <button type="button" class="icon-btn" data-remove-opt title="Remove option">✕</button>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="link-btn small" data-add-opt>＋ Add option</button>
+        <div class="hint">Click the letter to mark the correct answer.</div>
+        <div class="field mt-1"><input type="text" name="questions[<%= i %>][explanation]" value="<%= qq.explanation || '' %>" placeholder="Explanation shown after answering (optional)" maxlength="1000"></div>
+      </div>
+    <% }) %>
+  </div>
+  <div class="flex between mt-2 wrap">
+    <button type="button" class="btn btn-ghost" id="add-q">＋ Add question</button>
+    <button class="btn btn-primary btn-lg">💾 Save quiz</button>
+  </div>
+</form>
+
+<% if (!isNew) { %>
+<div class="grid g2 mt-3">
+  <div class="card">
+    <h3>Results (<%= attempts.length %> attempts)</h3>
+    <% if (!attempts.length) { %><p class="muted small m-0">No attempts yet.</p><% } else { %>
+    <div class="table-wrap"><table class="t">
+      <thead><tr><th>Participant</th><th>Score</th><th>Result</th><th>When</th></tr></thead>
+      <tbody><% attempts.forEach(a => { %><tr><td><b><%= a.name %></b><div class="dim xs"><%= a.email %></div></td><td><%= a.score %>/<%= a.total %> (<%= a.pct %>%)</td><td><span class="pill <%= a.passed ? 'ok' : 'warn' %>"><%= a.passed ? 'passed' : 'not yet' %></span></td><td class="dim xs"><%= util.fmtDate(a.created_at) %></td></tr><% }) %></tbody>
+    </table></div>
+    <% } %>
+  </div>
+  <div class="card">
+    <h3>Delete quiz</h3>
+    <p class="muted small">Deletes the quiz, its questions and all attempts.</p>
+    <form method="post" action="/admin/content/quiz/<%= q.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-sm" data-confirm="Delete this quiz and all its results?">🗑️ Delete quiz</button></form>
+  </div>
+</div>
+<% } %>
+<script src="/js/content-admin.js?v=1"></script>
+<%- include('_close') %>

@@ -1,0 +1,48 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="<%= m.training_id ? '/admin/content/t/' + m.training_id : '/admin/content' %>" class="muted small">← Back</a>
+    <h1 class="mt-1"><%= KIND_ICON[m.kind] %> <%= m.title %></h1>
+    <div class="muted small"><%= m.kind === 'link' ? 'Video link' : m.kind.toUpperCase() %><%= m.size_bytes ? ' · ' + fmtSize(m.size_bytes) : '' %><%= m.original_name ? ' · ' + m.original_name : '' %> · added <%= util.fmtDate(m.created_at) %></div>
+  </div>
+  <% if (m.training_id) { %><a class="btn btn-ghost btn-sm" target="_blank" href="/learn/<%= m.training_id %>?item=m<%= m.id %>">👁️ Preview as participant</a><% } %>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <form method="post" action="/admin/content/m/<%= m.id %>">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label>Title</label><input type="text" name="title" value="<%= m.title %>" required maxlength="200"></div>
+      <div class="field"><label>Description <span class="opt">(optional)</span></label><textarea name="description" rows="3" maxlength="2000"><%= m.description || '' %></textarea></div>
+      <% if (m.kind === 'link') { %><div class="field"><label>Video link</label><input type="url" name="link" value="<%= m.url %>" required></div><% } %>
+      <%- include('_placement', { sel: { training_id: m.training_id, topic_id: m.topic_id } }) %>
+      <label class="check mb-2"><input type="checkbox" name="published" value="1" <%= m.published ? 'checked' : '' %>> Visible to participants</label>
+      <button class="btn btn-primary">Save changes</button>
+    </form>
+  </div>
+  <div>
+    <div class="card mb-3">
+      <h3>Preview</h3>
+      <% if (m.kind === 'link' && embed) { %>
+        <div class="video-frame"><iframe src="<%= embed %>" allow="encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <% } else if (m.kind === 'video') { %>
+        <video class="admin-video" src="/learn/media/<%= m.id %>" controls controlsList="nodownload" disablePictureInPicture preload="metadata" oncontextmenu="return false"></video>
+      <% } else { %>
+        <p class="muted small">PDFs are shown page by page in the participant viewer.</p>
+        <% if (m.training_id) { %><a class="btn btn-ghost btn-sm" target="_blank" href="/learn/<%= m.training_id %>?item=m<%= m.id %>">Open in viewer</a><% } else { %><p class="dim xs">Assign it to a training program to preview it in the course viewer.</p><% } %>
+      <% } %>
+    </div>
+    <div class="card mb-3">
+      <h3>Completed by (<%= views.length %>)</h3>
+      <% if (!views.length) { %><p class="muted small m-0">No participant has completed this yet.</p><% } %>
+      <% views.forEach(v => { %><div class="ctrl-row small"><span><b><%= v.name %></b> <span class="muted"><%= v.email %></span></span><span class="dim xs"><%= util.fmtDate(v.completed_at) %></span></div><% }) %>
+    </div>
+    <div class="card">
+      <h3>Delete</h3>
+      <p class="muted small">Removes the material<%= m.storage !== 'link' ? ' and its stored file' : '' %> permanently.</p>
+      <form method="post" action="/admin/content/m/<%= m.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-sm" data-confirm="Delete “<%= m.title %>” permanently?">🗑️ Delete material</button></form>
+    </div>
+  </div>
+</div>
+<script src="/js/content-admin.js?v=1"></script>
+<%- include('_close') %>

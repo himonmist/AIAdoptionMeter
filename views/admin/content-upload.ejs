@@ -1,0 +1,60 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="/admin/content" class="muted small">← Course content</a>
+    <h1 class="mt-1">⬆️ Add training material</h1>
+  </div>
+</div>
+
+<form id="upload-form" class="upload-layout" method="post" action="/admin/content/materials" data-mode="<%= storageMode %>" data-max-mb="<%= maxMb %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="source" value="file">
+  <input type="hidden" name="file_key">
+  <input type="hidden" name="mime">
+  <input type="hidden" name="original_name">
+
+  <div class="card">
+    <div class="step-title"><span class="step-no">1</span> Choose the material</div>
+    <div class="seg mb-2" role="tablist">
+      <button type="button" class="active" data-source="file">📄🎬 Upload PDF / video</button>
+      <button type="button" data-source="link">▶️ YouTube / Vimeo link</button>
+    </div>
+
+    <div data-pane="file">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file" accept="application/pdf,video/mp4,video/webm,video/quicktime,.pdf,.mp4,.webm,.mov,.m4v" hidden>
+        <div class="dz-empty">
+          <div class="dz-icon">☁️</div>
+          <b>Drag & drop a file here, or click to browse</b>
+          <div class="muted small">PDF or video (MP4, WebM, MOV) · up to <%= maxMb >= 1024 ? (maxMb / 1024) + ' GB' : maxMb + ' MB' %></div>
+        </div>
+        <div class="dz-file hide">
+          <div class="dz-icon" id="dz-kind">📄</div>
+          <div class="grow"><b id="dz-name"></b><div class="muted small" id="dz-size"></div></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="dz-clear">Change</button>
+        </div>
+      </label>
+      <% if (storageMode === 'none') { %><p class="err">File storage is not connected yet (Vercel Blob). Use a video link for now, or connect a Blob store.</p><% } %>
+      <div class="upload-progress hide" id="up-progress"><div class="progress"><div class="progress-bar" id="up-bar" style="width:0%"></div></div><div class="muted small mt-1" id="up-text">Uploading…</div></div>
+    </div>
+
+    <div data-pane="link" class="hide">
+      <div class="field"><label>Video link</label><input type="url" name="link" placeholder="https://www.youtube.com/watch?v=… or https://vimeo.com/…"><div class="hint">Tip: set the YouTube video to <b>Unlisted</b> so only your participants see it here.</div></div>
+    </div>
+
+    <div class="step-title mt-3"><span class="step-no">2</span> Details</div>
+    <div class="field"><label>Title</label><input type="text" name="title" required maxlength="200" placeholder="e.g. Session 1 – Prompt engineering basics"></div>
+    <div class="field"><label>Short description <span class="opt">(optional)</span></label><textarea name="description" rows="3" maxlength="2000" placeholder="What will participants learn from this material?"></textarea></div>
+  </div>
+
+  <div class="card">
+    <div class="step-title"><span class="step-no">3</span> Select the training program</div>
+    <%- include('_placement', { sel: pre }) %>
+    <div class="note small mt-2">🔒 Only participants registered for this program can view it, after they complete the pre-training assessment. Files are view-only: no download link is ever shown.</div>
+    <div id="form-error" class="err mt-2"></div>
+    <button class="btn btn-primary btn-block mt-2" id="submit-btn">Upload & save material</button>
+  </div>
+</form>
+<script src="/vendor/blob-client.js"></script>
+<script src="/js/content-admin.js?v=1"></script>
+<%- include('_close') %>

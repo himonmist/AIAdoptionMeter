@@ -121,6 +121,13 @@
     </ul>
   </details>
 
+  <% if (courseTotal) { %>
+  <div class="card course-strip mt-3 no-print">
+    <div class="cs-icon">📚</div>
+    <div class="grow"><b>Your course materials are unlocked!</b><div class="muted small"><%= courseTotal %> lesson<%= courseTotal === 1 ? '' : 's' %> and quizzes from <%= t.title %> are ready for you.</div></div>
+    <a href="/learn/<%= t.id %>" class="btn btn-primary">Start learning →</a>
+  </div>
+  <% } %>
   <div class="flex wrap mt-3 no-print" style="justify-content:center">
     <% if (!isPost && !post) { %><span class="muted">📧 A copy of this result has been sent to <b><%= person.email %></b>. Come back after the training for your post-assessment!</span><% } else { %><span class="muted">📧 A copy of this result has been sent to <b><%= person.email %></b>.</span><% } %>
   </div>

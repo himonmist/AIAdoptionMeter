@@ -54,6 +54,10 @@
     f.addEventListener('submit', function (e) { if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
   });
 
+  document.querySelectorAll('button[data-confirm]').forEach(function (b) {
+    b.addEventListener('click', function (e) { if (!confirm(b.getAttribute('data-confirm'))) e.preventDefault(); });
+  });
+
   // confetti
   var c = document.getElementById('confetti');
   if (c && c.getAttribute('data-run') && !reduce) {

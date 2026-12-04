@@ -45,6 +45,7 @@ router.post('/logout', async (req, res) => {
 });
 
 router.use(requireAdmin);
+router.use(require('./admin-content'));
 
 // ---- Dashboard -----------------------------------------------------------------
 router.get('/', async (req, res) => {

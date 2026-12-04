@@ -94,7 +94,7 @@ app.use(async (req, res, next) => {
 
 app.use((req, res, next) => {
   if (req.method !== 'POST') return next();
-  const token = req.body && req.body._csrf;
+  const token = (req.body && req.body._csrf) || req.get('x-csrf-token');
   if (!token || token !== req.session.csrf) {
     return res.status(403).render('error', { title: 'Session expired', message: 'Your session expired or the form was out of date. Please go back, refresh the page and try again.' });
   }
@@ -103,6 +103,7 @@ app.use((req, res, next) => {
 
 app.use(require('../routes/public'));
 app.use(require('../routes/participant'));
+app.use(require('../routes/learn'));
 app.use('/admin', require('../routes/admin'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Page not found', message: 'The page you are looking for does not exist.' }));

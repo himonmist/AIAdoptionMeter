@@ -1,0 +1,136 @@
+<%- include('partials/head') %>
+<% const L = 'ABCDEF'; %>
+<div class="learn-top">
+  <div class="learn-top-inner">
+    <a href="<%= preview ? '/admin/content/t/' + t.id : '/me' %>" class="learn-back" title="Back">←</a>
+    <div class="grow learn-title">
+      <div class="dim xs"><%= preview ? 'ADMIN PREVIEW' : 'COURSE' %></div>
+      <b><%= t.title %></b>
+    </div>
+    <div class="learn-prog" title="<%= course.completed %> of <%= course.total %> completed">
+      <svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15.5" class="ring-bg"/><circle cx="18" cy="18" r="15.5" class="ring-fg" id="ring" style="stroke-dasharray:<%= (course.pct / 100 * 97.4).toFixed(1) %> 97.4;<%= course.pct ? '' : 'opacity:0' %>"/></svg>
+      <div><b id="pct-text"><%= course.pct %>%</b><div class="dim xs"><span id="done-text"><%= course.completed %></span>/<%= course.total %> done</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="learn-shell">
+  <main class="learn-main">
+    <% if (!item) { %>
+      <div class="card empty mt-3"><div class="big">📚</div><h3>Materials are coming soon</h3><p>Your trainer hasn't published course materials for this training yet. Check back later.</p><a href="/me" class="btn btn-ghost btn-sm">Back to my dashboard</a></div>
+    <% } else if (item.type === 'material') { %>
+      <div class="stage" id="stage" data-wm="<%= watermark %>">
+        <% if (item.kind === 'video') { %>
+          <div class="video-wrap protect">
+            <video id="player" src="/learn/media/<%= item.id %>" controls controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback playsinline preload="metadata" data-mid="<%= item.id %>" data-done="<%= item.done ? 1 : 0 %>"></video>
+            <div class="wm-float" aria-hidden="true"><%= watermark %></div>
+          </div>
+        <% } else if (item.kind === 'link') { %>
+          <div class="video-wrap"><% if (embed) { %><iframe src="<%= embed %>" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="<%= item.title %>"></iframe><% } else { %><div class="empty">This video link is not available.</div><% } %></div>
+        <% } else { %>
+          <div class="pdf-viewer protect" id="pdf" data-src="/learn/media/<%= item.id %>" data-size="<%= item.size_bytes %>" data-mid="<%= item.id %>" data-done="<%= item.done ? 1 : 0 %>">
+            <div class="pdf-bar">
+              <span class="small"><span class="muted">Page</span> <b id="pdf-page">1</b> <span class="muted">/ <span id="pdf-pages">…</span></span></span>
+              <div class="flex" style="gap:.3rem">
+                <button type="button" class="icon-btn" id="pdf-out" title="Zoom out">−</button>
+                <span class="small muted" id="pdf-zoom" style="min-width:3.2rem;text-align:center">100%</span>
+                <button type="button" class="icon-btn" id="pdf-in" title="Zoom in">＋</button>
+                <button type="button" class="icon-btn" id="pdf-fit" title="Fit width">↔</button>
+                <button type="button" class="icon-btn" id="pdf-full" title="Full screen">⛶</button>
+              </div>
+            </div>
+            <div class="pdf-pages" id="pdf-scroll">
+              <div class="pdf-loading" id="pdf-loading"><div class="spinner"></div><div class="muted small mt-1" id="pdf-load-text">Loading document…</div></div>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="quiz-stage">
+        <% if (quiz.attempt) { const a = quiz.attempt; const passed = a.passed; %>
+          <div class="card result-hero quiz-result <%= passed ? 'pass' : '' %>">
+            <div class="big"><%= passed ? '🎉' : '💪' %></div>
+            <h2 class="m-0"><%= a.score %> / <%= a.total %> correct · <%= a.pct %>%</h2>
+            <p class="muted"><%= passed ? 'Great job! You passed this quiz.' : 'Not quite there yet. Review the answers below and try again. You need ' + item.pass_pct + '% to pass.' %></p>
+            <div class="flex" style="justify-content:center"><a class="btn btn-ghost btn-sm" href="?item=<%= item.key %>">↻ Retake quiz</a><% if (next) { %><a class="btn btn-primary btn-sm" href="?item=<%= next.key %>">Continue →</a><% } %></div>
+          </div>
+          <% quiz.questions.forEach((q, i) => { const mine = a.answers[q.id]; const ok = mine === q.correct; %>
+            <div class="card qreview <%= ok ? 'ok' : 'bad' %>">
+              <div class="small dim">Question <%= i + 1 %> · <%= ok ? '✅ Correct' : '❌ Incorrect' %></div>
+              <h3 class="mt-1"><%= q.question %></h3>
+              <ul class="qopts">
+                <% q.options.forEach((o, k) => { %><li class="<%= k === q.correct ? 'correct' : k === mine ? 'wrong' : '' %>"><span class="qletter"><%= L[k] %></span><%= o %><%= k === q.correct ? ' ✓' : k === mine ? ' (your answer)' : '' %></li><% }) %>
+              </ul>
+              <% if (q.explanation) { %><div class="note small">💡 <%= q.explanation %></div><% } %>
+            </div>
+          <% }) %>
+        <% } else { %>
+          <div class="card">
+            <div class="pill info">📝 Quiz · <%= quiz.questions.length %> questions · pass mark <%= item.pass_pct %>%</div>
+            <h2 class="mt-1 mb-1"><%= item.title %></h2>
+            <% if (item.description) { %><p class="muted"><%= item.description %></p><% } %>
+            <% if (quiz.history.length) { %><p class="small muted">Your best score so far: <b><%= Math.max(...quiz.history.map(h => h.pct)) %>%</b> (<%= item.attempts %> attempt<%= item.attempts === 1 ? '' : 's' %>)</p><% } %>
+          </div>
+          <form method="post" action="/learn/quiz/<%= item.id %>" class="mt-2" id="quiz-take">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <% quiz.questions.forEach((q, i) => { %>
+              <div class="card mb-2">
+                <div class="small dim">Question <%= i + 1 %> of <%= quiz.questions.length %></div>
+                <h3 class="mt-1"><%= q.question %></h3>
+                <div class="choices">
+                  <% q.options.forEach((o, k) => { %>
+                    <label class="choice"><input type="radio" name="q_<%= q.id %>" value="<%= k %>" required><span><span class="qletter"><%= L[k] %></span><%= o %></span></label>
+                  <% }) %>
+                </div>
+              </div>
+            <% }) %>
+            <button class="btn btn-primary btn-lg btn-block">Submit answers</button>
+          </form>
+        <% } %>
+      </div>
+    <% } %>
+
+    <% if (item) { %>
+    <div class="lesson-info">
+      <div class="flex between wrap">
+        <div>
+          <div class="dim xs"><%= KIND_ICON[item.kind] %> <%= item.type === 'quiz' ? 'QUIZ' : item.kind === 'link' ? 'VIDEO' : item.kind.toUpperCase() %> · <%= idx + 1 %> of <%= course.total %></div>
+          <h1 class="lesson-title"><%= item.title %></h1>
+        </div>
+        <% if (item.type === 'material') { %>
+          <% if (preview) { %><span class="pill info">Preview mode</span><% } else { %>
+          <button type="button" class="btn <%= item.done ? 'btn-ok' : 'btn-ghost' %> btn-sm" id="mark-done" data-mid="<%= item.id %>" data-done="<%= item.done ? 1 : 0 %>"><%= item.done ? '✓ Completed' : 'Mark as complete' %></button>
+          <% } %>
+        <% } %>
+      </div>
+      <% if (item.description && item.type === 'material') { %><p class="muted"><%= item.description %></p><% } %>
+      <div class="lesson-nav">
+        <% if (prev) { %><a class="btn btn-ghost btn-sm" href="?item=<%= prev.key %>">← <%= prev.title.length > 34 ? prev.title.slice(0, 34) + '…' : prev.title %></a><% } else { %><span></span><% } %>
+        <% if (next) { %><a class="btn btn-primary btn-sm" href="?item=<%= next.key %>"><%= next.title.length > 34 ? next.title.slice(0, 34) + '…' : next.title %> →</a><% } %>
+      </div>
+      <% if (item.type === 'material' && item.kind !== 'link') { %><p class="dim xs">🔒 This material is view-only and licensed for your personal learning in this training. Downloading, recording or sharing is not permitted.</p><% } %>
+    </div>
+    <% } %>
+  </main>
+
+  <aside class="learn-side">
+    <div class="learn-side-head"><b>Course content</b><span class="dim xs"><%= course.total %> items</span></div>
+    <% course.sections.forEach((s, si) => { if (!s.items.length) return; const sDone = s.items.filter(i => i.done).length; const open = s.items.some(i => item && i.key === item.key) || (!item && si === 0); %>
+      <details class="lsec" <%= open ? 'open' : '' %>>
+        <summary><div><b><%= s.title %></b><div class="dim xs"><%= sDone %> / <%= s.items.length %> completed</div></div></summary>
+        <ol>
+          <% s.items.forEach(i => { %>
+            <li><a href="?item=<%= i.key %>" class="litem <%= item && i.key === item.key ? 'active' : '' %>">
+              <span class="lcheck <%= i.done ? 'on' : '' %>" data-check="<%= i.key %>"><%= i.done ? '✓' : '' %></span>
+              <span class="grow"><span class="ltitle"><%= i.title %></span><span class="dim xs"><%= KIND_ICON[i.kind] %> <%= i.type === 'quiz' ? 'Quiz · ' + i.qcount + ' Qs' + (i.best !== null ? ' · best ' + i.best + '%' : '') : i.kind === 'link' ? 'Video' : i.kind === 'pdf' ? 'PDF' : 'Video' %><%= i.size_bytes && i.kind === 'pdf' ? ' · ' + fmtSize(i.size_bytes) : '' %><%= !i.published ? ' · hidden' : '' %></span></span>
+            </a></li>
+          <% }) %>
+        </ol>
+      </details>
+    <% }) %>
+  </aside>
+</div>
+<input type="hidden" id="csrf" value="<%= csrf %>">
+<% if (item && item.kind === 'pdf') { %><script type="module" src="/js/pdf-viewer.js?v=1"></script><% } %>
+<script src="/js/learn.js?v=1"></script>
+<%- include('partials/foot') %>

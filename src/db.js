@@ -91,6 +91,72 @@ CREATE TABLE IF NOT EXISTS emails (
   assessment_id INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS course_topics (
+  id SERIAL PRIMARY KEY,
+  training_id INTEGER NOT NULL REFERENCES trainings(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS materials (
+  id SERIAL PRIMARY KEY,
+  training_id INTEGER REFERENCES trainings(id) ON DELETE SET NULL,
+  topic_id INTEGER REFERENCES course_topics(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  kind TEXT NOT NULL,
+  storage TEXT NOT NULL,
+  file_key TEXT,
+  url TEXT,
+  mime TEXT,
+  size_bytes BIGINT,
+  original_name TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS material_progress (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(user_id, material_id)
+);
+CREATE TABLE IF NOT EXISTS quizzes (
+  id SERIAL PRIMARY KEY,
+  training_id INTEGER NOT NULL REFERENCES trainings(id) ON DELETE CASCADE,
+  topic_id INTEGER REFERENCES course_topics(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  pass_pct INTEGER NOT NULL DEFAULT 60,
+  position INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS quiz_questions (
+  id SERIAL PRIMARY KEY,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  options TEXT NOT NULL,
+  correct INTEGER NOT NULL,
+  explanation TEXT,
+  position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id SERIAL PRIMARY KEY,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answers TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  pct INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_materials_training ON materials(training_id);
+CREATE INDEX IF NOT EXISTS idx_quizzes_training ON quizzes(training_id);
+CREATE INDEX IF NOT EXISTS idx_attempts_quiz ON quiz_attempts(quiz_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_assess_training ON assessments(training_id, phase);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at);
 CREATE INDEX IF NOT EXISTS idx_enroll_training ON enrollments(training_id);

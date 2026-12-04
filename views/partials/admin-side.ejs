@@ -2,6 +2,7 @@
   <div class="sep">Manage</div>
   <a href="/admin" class="<%= apath === '/' ? 'active' : '' %>">📊 Dashboard</a>
   <a href="/admin/trainings/new" class="<%= apath === '/trainings/new' ? 'active' : '' %>">➕ New training</a>
+  <a href="/admin/content" class="<%= apath.startsWith('/content') ? 'active' : '' %>">📚 Course content</a>
   <a href="/admin/participants" class="<%= apath.startsWith('/participants') ? 'active' : '' %>">👥 Participants</a>
   <div class="sep">Records</div>
   <a href="/admin/activities" class="<%= apath === '/activities' ? 'active' : '' %>">🕒 Activity log</a>

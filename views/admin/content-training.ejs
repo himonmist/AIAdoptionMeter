@@ -1,0 +1,117 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="/admin/content" class="muted small">← Course content</a>
+    <h1 class="mt-1"><%= t.title %></h1>
+    <div class="muted small">📅 <%= util.fmtRange(t.start_date, t.end_date) %> · <a href="/admin/trainings/<%= t.id %>">Training dashboard →</a></div>
+  </div>
+  <div class="flex wrap">
+    <a href="/learn/<%= t.id %>" target="_blank" class="btn btn-ghost btn-sm">👁️ Preview as participant</a>
+    <a href="/admin/content/quiz/new?tid=<%= t.id %>" class="btn btn-ghost btn-sm">📝 Add quiz</a>
+    <a href="/admin/content/upload?tid=<%= t.id %>" class="btn btn-primary btn-sm">⬆️ Upload material</a>
+  </div>
+</div>
+
+<div class="grid g4 mb-3">
+  <div class="card stat"><div class="label">Lessons</div><div class="value"><%= course.flat.filter(i => i.type === 'material').length %></div><div class="sub"><%= course.topics.length %> topics</div></div>
+  <div class="card stat"><div class="label">Quizzes</div><div class="value"><%= course.flat.filter(i => i.type === 'quiz').length %></div><div class="sub">optional checks</div></div>
+  <div class="card stat"><div class="label">Unlocked for</div><div class="value"><%= eligible %></div><div class="sub">participants (pre-assessment done)</div></div>
+  <div class="card stat"><div class="label">Active learners</div><div class="value"><%= learners %></div><div class="sub">completed at least one lesson</div></div>
+</div>
+
+<% if (!course.total) { %>
+  <div class="card empty mb-3">
+    <div class="big">🎓</div>
+    <h3>Build this course</h3>
+    <p>Add topics (like chapters), upload PDFs and videos into them and finish each topic with a short quiz if you like.</p>
+    <div class="flex wrap" style="justify-content:center"><a class="btn btn-primary btn-sm" href="/admin/content/upload?tid=<%= t.id %>">⬆️ Upload first material</a><a class="btn btn-ghost btn-sm" href="#add-topic">🗂️ Add a topic</a></div>
+  </div>
+<% } %>
+
+<div class="builder">
+<% course.sections.forEach((s, si) => { if (s.id === null && !s.items.length && course.topics.length) return; %>
+  <div class="card builder-section" id="<%= s.id ? 'topic' + s.id : 'general' %>">
+    <div class="builder-head">
+      <div class="grow">
+        <div class="dim xs"><%= s.id ? 'TOPIC' : 'GENERAL' %></div>
+        <h3 class="m-0"><%= s.title %></h3>
+        <% if (s.description) { %><div class="muted small"><%= s.description %></div><% } %>
+      </div>
+      <% if (s.id) { %>
+      <div class="flex" style="gap:.35rem">
+        <form method="post" action="/admin/content/topics/<%= s.id %>" class="m-0"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" name="action" value="up" title="Move topic up">↑</button><button class="icon-btn" name="action" value="down" title="Move topic down">↓</button></form>
+        <details class="pop">
+          <summary class="icon-btn" title="Edit topic">✏️</summary>
+          <div class="pop-body card">
+            <form method="post" action="/admin/content/topics/<%= s.id %>">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <div class="field"><label>Topic name</label><input type="text" name="title" value="<%= s.title %>" required maxlength="160"></div>
+              <div class="field"><label>Description <span class="opt">(optional)</span></label><textarea name="description" rows="2" maxlength="1000"><%= s.description || '' %></textarea></div>
+              <div class="flex between"><button class="btn btn-primary btn-sm" name="action" value="rename">Save</button>
+              <button class="btn btn-danger btn-sm" name="action" value="delete" data-confirm="Delete this topic? Its materials and quizzes will be kept and moved to “Course materials”.">Delete topic</button></div>
+            </form>
+          </div>
+        </details>
+      </div>
+      <% } %>
+    </div>
+
+    <% if (!s.items.length) { %><div class="dim small builder-empty">No materials in this topic yet.</div><% } %>
+    <ol class="builder-items">
+    <% s.items.forEach((it, i) => { %>
+      <li class="builder-item" id="<%= it.key %>">
+        <span class="bi-icon kind-<%= it.kind %>"><%= KIND_ICON[it.kind] %></span>
+        <div class="grow">
+          <b><%= it.title %></b>
+          <% if (!it.published) { %> <span class="pill warn">hidden</span><% } %>
+          <div class="dim xs">
+            <% if (it.type === 'quiz') { const st = qstats[it.id] || {}; %>
+              Quiz · <%= it.qcount %> question<%= it.qcount === 1 ? '' : 's' %> · pass <%= it.pass_pct %>% · <%= st.people || 0 %> took it<%= st.avg !== null && st.avg !== undefined ? ' · avg ' + st.avg + '%' : '' %>
+            <% } else { %>
+              <%= it.kind === 'link' ? 'Video link' : it.kind.toUpperCase() %><%= it.size_bytes ? ' · ' + fmtSize(it.size_bytes) : '' %> · completed by <%= viewers[it.id] || 0 %>
+            <% } %>
+          </div>
+        </div>
+        <form method="post" action="/admin/content/item/<%= it.key %>/move" class="m-0 flex" style="gap:.25rem">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="icon-btn" name="dir" value="up" title="Move up" <%= i === 0 ? 'disabled' : '' %>>↑</button>
+          <button class="icon-btn" name="dir" value="down" title="Move down" <%= i === s.items.length - 1 ? 'disabled' : '' %>>↓</button>
+        </form>
+        <a class="btn btn-ghost btn-sm" href="/learn/<%= t.id %>?item=<%= it.key %>" target="_blank" title="Preview">👁️</a>
+        <a class="btn btn-ghost btn-sm" href="/admin/content/<%= it.type === 'quiz' ? 'quiz' : 'm' %>/<%= it.id %>">Edit</a>
+      </li>
+    <% }) %>
+    </ol>
+    <div class="builder-foot">
+      <a href="/admin/content/upload?tid=<%= t.id %><%= s.id ? '&topic=' + s.id : '' %>" class="link-btn small">＋ Material</a>
+      <a href="/admin/content/quiz/new?tid=<%= t.id %><%= s.id ? '&topic=' + s.id : '' %>" class="link-btn small">＋ Quiz</a>
+    </div>
+  </div>
+<% }) %>
+</div>
+
+<div class="grid g2 mt-3">
+  <div class="card" id="add-topic">
+    <h3>🗂️ Add a topic</h3>
+    <form method="post" action="/admin/content/t/<%= t.id %>/topics">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label>Topic name</label><input type="text" name="title" required maxlength="160" placeholder="e.g. Module 1 – Understanding AI"></div>
+      <div class="field"><label>Description <span class="opt">(optional)</span></label><input type="text" name="description" maxlength="1000"></div>
+      <button class="btn btn-primary btn-sm">Add topic</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>📦 Add from library</h3>
+    <% if (!library.length) { %>
+      <p class="muted small">Your library is empty. Materials uploaded without a program appear here and can be added to any course.</p>
+    <% } else { %>
+    <form method="post" action="/admin/content/t/<%= t.id %>/attach">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label>Material</label><select name="material_id" required><% library.forEach(m => { %><option value="<%= m.id %>"><%= KIND_ICON[m.kind] %> <%= m.title %></option><% }) %></select></div>
+      <div class="field"><label>Topic</label><select name="topic_id"><option value="">Course materials (general)</option><% course.topics.forEach(tp => { %><option value="<%= tp.id %>"><%= tp.title %></option><% }) %></select></div>
+      <button class="btn btn-primary btn-sm">Add to course</button>
+    </form>
+    <% } %>
+  </div>
+</div>
+<%- include('_close') %>

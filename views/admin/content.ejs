@@ -1,0 +1,67 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <h1>📚 Course content</h1>
+    <p class="muted small m-0">Upload PDFs and videos, arrange them into topics and add short quizzes. Registered participants unlock them after the pre-training assessment. They can view materials but not download them.</p>
+  </div>
+  <div class="flex wrap">
+    <a href="/admin/content/upload" class="btn btn-primary">⬆️ Upload material</a>
+  </div>
+</div>
+
+<% if (storageMode === 'none') { %>
+  <div class="card mb-3" style="border-color:rgba(251,191,36,.5)">
+    <b>⚠️ File storage is not connected.</b>
+    <p class="muted small m-0">To upload PDFs and videos, connect a <b>Vercel Blob</b> store to this project (Vercel → Storage → Create → Blob, private), then redeploy. YouTube/Vimeo links work without it.</p>
+  </div>
+<% } %>
+
+<div class="grid g4 mb-3">
+  <div class="card stat"><div class="label">Materials</div><div class="value"><%= totals.n %></div><div class="sub"><%= fmtSize(totals.bytes) %> stored</div></div>
+  <div class="card stat"><div class="label">Programs with content</div><div class="value"><%= trainings.filter(t => t.materials + t.quizzes > 0).length %></div><div class="sub">of <%= trainings.length %> trainings</div></div>
+  <div class="card stat"><div class="label">Quizzes</div><div class="value"><%= trainings.reduce((s, t) => s + t.quizzes, 0) %></div><div class="sub">across all programs</div></div>
+  <div class="card stat"><div class="label">In library</div><div class="value"><%= library.length %></div><div class="sub">not yet assigned</div></div>
+</div>
+
+<h3>Training programs</h3>
+<% if (!trainings.length) { %>
+  <div class="card empty"><div class="big">🎓</div><h3>No trainings yet</h3><p>Create a training first, then add its course content.</p><a class="btn btn-primary btn-sm" href="/admin/trainings/new">➕ New training</a></div>
+<% } else { %>
+<div class="course-grid">
+  <% trainings.forEach(t => { %>
+    <a class="card course-card" href="/admin/content/t/<%= t.id %>">
+      <div class="flex between"><span class="pill <%= t.status === 'published' ? 'ok' : t.status === 'draft' ? 'warn' : '' %>"><%= t.status %></span><span class="dim xs">📅 <%= util.fmtRange(t.start_date, t.end_date) %></span></div>
+      <h3 class="mt-1 mb-1"><%= t.title %></h3>
+      <div class="course-counts">
+        <span title="Topics">🗂️ <%= t.topics %> topics</span>
+        <span title="PDFs">📄 <%= t.pdfs %></span>
+        <span title="Videos">🎬 <%= t.videos %></span>
+        <span title="Quizzes">📝 <%= t.quizzes %></span>
+      </div>
+      <div class="muted xs mt-1"><%= t.enrolled %> registered participants</div>
+      <span class="btn btn-ghost btn-sm mt-2"><%= t.materials + t.quizzes ? 'Manage course →' : 'Build course →' %></span>
+    </a>
+  <% }) %>
+</div>
+<% } %>
+
+<h3 class="mt-3" id="library">Material library <span class="dim small">(uploaded, not assigned to a program)</span></h3>
+<% if (!library.length) { %>
+  <div class="card muted small">Nothing here. Materials you upload without choosing a training program appear here until you assign them.</div>
+<% } else { %>
+<div class="table-wrap"><table class="t">
+  <thead><tr><th>Material</th><th>Type</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+  <tbody>
+  <% library.forEach(m => { %>
+    <tr>
+      <td><%= KIND_ICON[m.kind] %> <b><%= m.title %></b><% if (m.original_name) { %><div class="dim xs"><%= m.original_name %></div><% } %></td>
+      <td><span class="pill"><%= m.kind === 'link' ? 'video link' : m.kind %></span></td>
+      <td class="small"><%= m.size_bytes ? fmtSize(m.size_bytes) : '—' %></td>
+      <td class="dim small"><%= util.fmtDate(m.created_at) %></td>
+      <td class="right"><a class="btn btn-primary btn-sm" href="/admin/content/m/<%= m.id %>">Assign to program →</a></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+<%- include('_close') %>

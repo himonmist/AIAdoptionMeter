@@ -48,6 +48,7 @@
   <a href="?tab=participants" class="<%= tab === 'participants' ? 'active' : '' %>">👥 Participants (<%= S.enrolled %>)</a>
   <a href="?tab=questions" class="<%= tab === 'questions' ? 'active' : '' %>">🧩 Question analysis</a>
   <a href="?tab=settings" class="<%= tab === 'settings' ? 'active' : '' %>">🔗 Link & settings</a>
+  <a href="/admin/content/t/<%= t.id %>">📚 Course content</a>
 </div>
 
 <% if (tab === 'overview') { %>
