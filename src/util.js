@@ -61,9 +61,21 @@ function registrationState(t, now = new Date()) {
   return 'open';
 }
 
+/** Short fingerprint of a password hash, stored in the session to revoke sessions after a password change. */
+function passwordVersion(hash) {
+  return crypto.createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 16);
+}
+
+/** Only same-site relative paths are allowed as redirect targets (blocks //evil.com and /\\evil.com). */
+function safeRedirect(to, fallback = '/me') {
+  const s = String(to || '');
+  if (!/^\/(?![\/\\])[^\s]*$/.test(s) || s.length > 300) return fallback;
+  return s;
+}
+
 function baseUrl(req) {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
   return `${req.protocol}://${req.get('host')}`;
 }
 
-module.exports = { TZ, today, fmtDate, fmtRange, slugify, randomToken, isEmail, isDate, registrationState, baseUrl };
+module.exports = { TZ, today, fmtDate, fmtRange, slugify, randomToken, isEmail, isDate, registrationState, baseUrl, passwordVersion, safeRedirect };

@@ -89,6 +89,9 @@ router.post('/content/upload-token', async (req, res) => {
   const mode = storage.mode();
   if (mode === 'none') return res.status(503).json({ error: 'File storage is not configured. Connect a Vercel Blob store to this project (BLOB_READ_WRITE_TOKEN).' });
   const pathname = storage.newPathname(name, type);
+  // Remember the upload slots issued to this admin; only these can be registered as materials.
+  req.session.pendingUploads = [...(req.session.pendingUploads || []), { p: pathname, t: Date.now() }]
+    .filter((u) => Date.now() - u.t < 60 * 60 * 1000).slice(-8);
   if (mode === 'local') return res.json({ mode, pathname });
   res.json({ mode, pathname, token: await storage.clientToken(pathname, size) });
 });
@@ -97,13 +100,29 @@ router.post('/content/upload-token', async (req, res) => {
 router.post('/content/upload-local', async (req, res) => {
   if (storage.mode() !== 'local') return res.status(404).json({ error: 'Not available' });
   const pathname = String(req.query.pathname || '');
-  if (!/^materials\/[a-f0-9]{16}\/[a-z0-9-]+\.[a-z0-9]{2,5}$/.test(pathname)) return res.status(400).json({ error: 'Bad path' });
+  if (!/^materials\/[a-f0-9]{16}\/[a-z0-9-]+\.[a-z0-9]{2,5}$/.test(pathname) || !issuedUpload(req, pathname)) return res.status(400).json({ error: 'Bad path' });
   try {
     res.json(await storage.saveLocal(req, pathname));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
+
+/** Was this storage path handed out to this admin session by /upload-token? */
+function issuedUpload(req, pathname) {
+  return (req.session.pendingUploads || []).some((u) => u.p === pathname && Date.now() - u.t < 60 * 60 * 1000);
+}
+/** Storage path of a key: the blob URL's path for Vercel Blob, the key itself locally. */
+function keyPath(key, st) {
+  if (st !== 'blob') return key;
+  try {
+    const u = new URL(key);
+    if (u.protocol !== 'https:' || !u.hostname.endsWith('.blob.vercel-storage.com')) return null;
+    return decodeURIComponent(u.pathname.slice(1));
+  } catch {
+    return null;
+  }
+}
 
 /** Step 2: save the material record (file already uploaded, or a video link). */
 router.post('/content/materials', async (req, res) => {
@@ -120,11 +139,21 @@ router.post('/content/materials', async (req, res) => {
     const st = storage.mode() === 'blob' ? 'blob' : 'local';
     const key = str(req.body.file_key, 600);
     if (!key) return fail('Please choose a file to upload.');
+    const path = keyPath(key, st);
+    if (!path || !issuedUpload(req, path)) return fail('This upload was not started from this page. Please upload the file again.');
+    if (await one('SELECT 1 FROM materials WHERE file_key = ?', key)) return fail('This file has already been saved.');
     const info = await storage.stat(key, st);
     if (!info) return fail('The uploaded file could not be found. Please upload it again.');
     const mime = str(req.body.mime, 100) || info.mime;
     const kind = storage.kindForMime(mime) || storage.kindForMime(info.mime);
     if (!kind) return fail('Unsupported file type.');
+    const real = storage.sniffKind(await storage.readHead(info.key, st));
+    if (real !== kind) {
+      await storage.remove(info.key, st);
+      await log(req, 'material_rejected', `File content does not match its type (${kind}): ${str(req.body.original_name, 120)}`);
+      return fail(`This file is not a valid ${kind === 'pdf' ? 'PDF' : 'video'} file. Please check the file and try again.`);
+    }
+    req.session.pendingUploads = (req.session.pendingUploads || []).filter((u) => u.p !== path);
     rec = { kind, storage: st, file_key: info.key, url: null, mime: info.mime && storage.kindForMime(info.mime) ? info.mime : mime, size: info.size, original: str(req.body.original_name, 200) };
   }
   const { tid, topicId } = await placement(req.body);
@@ -310,6 +339,8 @@ function parseQuizForm(body) {
     void i;
   });
   if (!questions.length) errors.push('Add at least one question.');
+  if (questions.length > 50) errors.push('A quiz can have at most 50 questions.');
+  if (questions.some((q) => q.options.length > 6)) errors.push('Each question can have at most 6 options.');
   return {
     quiz: {
       title: str(body.title, 200),

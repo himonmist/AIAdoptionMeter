@@ -26,7 +26,7 @@
       <% if (m.kind === 'link' && embed) { %>
         <div class="video-frame"><iframe src="<%= embed %>" allow="encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       <% } else if (m.kind === 'video') { %>
-        <video class="admin-video" src="/learn/media/<%= m.id %>" controls controlsList="nodownload" disablePictureInPicture preload="metadata" oncontextmenu="return false"></video>
+        <video class="admin-video protect" src="/learn/media/<%= m.id %>" controls controlsList="nodownload" disablePictureInPicture preload="metadata"></video>
       <% } else { %>
         <p class="muted small">PDFs are shown page by page in the participant viewer.</p>
         <% if (m.training_id) { %><a class="btn btn-ghost btn-sm" target="_blank" href="/learn/<%= m.training_id %>?item=m<%= m.id %>">Open in viewer</a><% } else { %><p class="dim xs">Assign it to a training program to preview it in the course viewer.</p><% } %>

@@ -39,9 +39,29 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
 
 // ---- Middleware ------------------------------------------------------------
 app.use((req, res, next) => {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  res.locals.nonce = nonce;
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://www.hasanmahfuz.site",
+    "media-src 'self' blob:",
+    "connect-src 'self' https://vercel.com https://*.blob.vercel-storage.com",
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; '));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (process.env.COOKIE_SECURE === 'true') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
@@ -77,8 +97,11 @@ app.use(async (req, res, next) => {
   req.flash = (type, msg) => {
     req.session.flash = { type, msg };
   };
-  res.locals.user = req.session.uid ? await one('SELECT id, name, email FROM users WHERE id = ?', req.session.uid) : null;
-  res.locals.admin = req.session.aid ? await one('SELECT id, name, email FROM admins WHERE id = ?', req.session.aid) : null;
+  // A session is only valid while the account's password is unchanged (changing it logs out other devices).
+  const u = req.session.uid ? await one('SELECT id, name, email, password_hash FROM users WHERE id = ?', req.session.uid) : null;
+  const a = req.session.aid ? await one('SELECT id, name, email, password_hash FROM admins WHERE id = ?', req.session.aid) : null;
+  res.locals.user = u && req.session.uv === util.passwordVersion(u.password_hash) ? { id: u.id, name: u.name, email: u.email } : null;
+  res.locals.admin = a && req.session.av === util.passwordVersion(a.password_hash) ? { id: a.id, name: a.name, email: a.email } : null;
   if (req.session.uid && !res.locals.user) req.session.uid = null;
   if (req.session.aid && !res.locals.admin) req.session.aid = null;
   res.locals.path = req.path;

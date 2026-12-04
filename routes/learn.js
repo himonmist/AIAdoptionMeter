@@ -82,7 +82,7 @@ router.get('/learn/media/:id', async (req, res) => {
 
 router.post('/learn/progress', async (req, res) => {
   if (!res.locals.user) return res.status(401).json({ error: 'login' });
-  const m = await one('SELECT id, training_id, title FROM materials WHERE id = ?', Number(req.body.material_id));
+  const m = await one('SELECT id, training_id, title FROM materials WHERE id = ? AND published = 1', Number(req.body.material_id));
   if (!m || !m.training_id) return res.status(404).json({ error: 'not found' });
   const v = await learnAccess(res.locals.user.id, m.training_id);
   if (v.error) return res.status(403).json({ error: v.error });
@@ -100,7 +100,7 @@ router.post('/learn/progress', async (req, res) => {
 
 router.post('/learn/quiz/:id', async (req, res) => {
   const q = await one('SELECT * FROM quizzes WHERE id = ?', Number(req.params.id));
-  if (!q) return res.redirect('/me');
+  if (!q || (!q.published && !res.locals.admin)) return res.redirect('/me');
   if (res.locals.admin && !res.locals.user) {
     req.flash('info', 'Preview mode: quiz answers are not saved for admins.');
     return res.redirect(`/learn/${q.training_id}?item=q${q.id}`);
@@ -109,6 +109,7 @@ router.post('/learn/quiz/:id', async (req, res) => {
   if (v.error || v.login) return deny(req, res, v);
   const uid = res.locals.user.id;
   const questions = await all('SELECT id, correct FROM quiz_questions WHERE quiz_id = ? ORDER BY position, id', q.id);
+  if (!questions.length) return res.redirect(`/learn/${q.training_id}`);
   const g = gradeQuiz(questions, req.body);
   const unanswered = Object.values(g.answers).filter((a) => a === null).length;
   if (unanswered) {

@@ -58,6 +58,19 @@
     b.addEventListener('click', function (e) { if (!confirm(b.getAttribute('data-confirm'))) e.preventDefault(); });
   });
 
+  // small UI actions (no inline handlers, so the Content-Security-Policy can forbid inline scripts)
+  var navBtn = document.querySelector('[data-toggle-nav]');
+  if (navBtn) navBtn.addEventListener('click', function () { document.querySelector('.nav-links').classList.toggle('open'); });
+  document.querySelectorAll('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
+  document.querySelectorAll('[data-open-details]').forEach(function (b) {
+    b.addEventListener('click', function () { var d = document.getElementById(b.getAttribute('data-open-details')); if (d) d.open = true; });
+  });
+  document.querySelectorAll('.protect').forEach(function (el) { el.addEventListener('contextmenu', function (e) { e.preventDefault(); }); });
+
+  document.querySelectorAll('img[data-hide-broken]').forEach(function (img) {
+    if (img.complete && !img.naturalWidth) img.remove(); else img.addEventListener('error', function () { img.remove(); });
+  });
+
   // confetti
   var c = document.getElementById('confetti');
   if (c && c.getAttribute('data-run') && !reduce) {

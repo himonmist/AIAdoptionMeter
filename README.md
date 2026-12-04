@@ -75,3 +75,34 @@ If `ADMIN_PASSWORD` is not set, a random admin password is printed to the consol
 
 ### Email
 Results are sent through SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). For Gmail, use `smtp.gmail.com`, port 465 and an App Password. Without SMTP, emails are saved to **Admin → Email outbox**, where you can view them.
+
+## Security
+
+- **Access control:** course materials and quizzes are only for participants registered for that training who have completed the pre-assessment. Admin pages require an admin session.
+- **Files:**
+  - Stored in a *private* Vercel Blob store, with no public URLs.
+  - Streamed only through the app, after an access check, in chunks of 3.5 MB or less.
+  - Media responses are sent with `Content-Disposition: inline`, `no-store`, a sandboxing CSP and `X-Frame-Options: DENY`.
+  - Opening a file address directly in a tab or from another site is refused.
+- **Uploads:**
+  - Only PDF and video types are allowed.
+  - The browser uploads directly to Blob using a 15-minute token restricted to one path.
+  - The server registers only upload paths it issued to that admin session.
+  - It checks the real file content (magic bytes), so a disguised file is rejected and deleted.
+- **View-only player:**
+  - PDFs are rendered to canvas, with no download or print controls.
+  - Videos use `nodownload` and have picture-in-picture disabled.
+  - Each participant's name and email is shown as a watermark.
+  - Screen recording cannot be prevented by any website.
+- **Web security:**
+  - Strict Content-Security-Policy (scripts only from this site plus a per-request nonce; no inline handlers).
+  - HSTS, `nosniff`, framing protection and Permissions-Policy.
+  - CSRF tokens on every POST, rotated at login.
+  - SameSite, HttpOnly and Secure cookies.
+  - Output escaping everywhere.
+- **Accounts:**
+  - bcrypt password hashes.
+  - Login throttling stored in the database: 8 failures per account or 40 per IP in 15 minutes. It works across serverless instances.
+  - Changing a password signs out every other session.
+  - Redirect targets are restricted to same-site paths.
+- **Tests:** `npm test` runs `test/security.test.js`, which attacks each of these protections over HTTP.

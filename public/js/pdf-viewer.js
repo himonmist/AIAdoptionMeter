@@ -93,7 +93,7 @@ async function main() {
     const data = await fetchAll(box.getAttribute('data-src'));
     doc = await pdfjsLib.getDocument({ data, isEvalSupported: false, enableXfa: false }).promise;
   } catch (e) {
-    loading.innerHTML = `<div class="big">⚠️</div><div class="muted">${String(e.message || e).replace(/</g, '&lt;')}</div>`;
+    loading.textContent = `⚠️ ${e.message || e}`;
     return;
   }
   loading.remove();

@@ -48,7 +48,7 @@ async function clientToken(pathname, size) {
     pathname,
     allowedContentTypes: ALL_TYPES,
     maximumSizeInBytes: Math.max(1, Math.min(MAX_BYTES, Number(size) || MAX_BYTES)),
-    validUntil: Date.now() + 60 * 60 * 1000,
+    validUntil: Date.now() + 15 * 60 * 1000,
     addRandomSuffix: false,
   });
 }
@@ -67,6 +67,47 @@ async function stat(key, storage) {
   const p = localPath(key);
   if (!p || !fs.existsSync(p)) return null;
   return { size: fs.statSync(p).size, key };
+}
+
+/** Reads the first bytes of a stored file. */
+async function readHead(key, storage, n = 1024) {
+  if (storage === 'blob') {
+    const { get } = require('@vercel/blob');
+    const r = await get(key, { access: 'private', useCache: false, headers: { range: `bytes=0-${n - 1}` } });
+    if (!r || !r.stream) return null;
+    const chunks = [];
+    let len = 0;
+    for await (const c of Readable.fromWeb(r.stream)) {
+      chunks.push(c);
+      len += c.length;
+      if (len >= n) break;
+    }
+    return Buffer.concat(chunks).subarray(0, n);
+  }
+  const p = localPath(key);
+  if (!p || !fs.existsSync(p)) return null;
+  const fd = fs.openSync(p, 'r');
+  try {
+    const buf = Buffer.alloc(n);
+    const got = fs.readSync(fd, buf, 0, n, 0);
+    return buf.subarray(0, got);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * Checks the file's real content (magic bytes), not just its declared type, so a disguised file
+ * (e.g. an HTML page renamed to .pdf) is rejected. Returns 'pdf' | 'video' | null.
+ */
+function sniffKind(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf.subarray(0, 1024).includes(Buffer.from('%PDF-'))) return 'pdf';
+  const box = buf.subarray(4, 8).toString('latin1');
+  if (['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(box)) return 'video'; // MP4 / MOV / M4V
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'video'; // WebM / Matroska
+  if (buf.subarray(0, 4).toString('latin1') === 'OggS') return 'video';
+  return null;
 }
 
 function localPath(key) {
@@ -139,6 +180,10 @@ async function stream(m, req, res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('X-Robots-Tag', 'noindex');
+  // The file itself can never run scripts or be framed by another site.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   let range = parseRange(req.headers.range, size);
   if (range === 'invalid') {
     res.setHeader('Content-Range', `bytes */${size}`);
@@ -204,4 +249,4 @@ function embedUrl(link) {
   return null;
 }
 
-module.exports = { TYPES, ALL_TYPES, MAX_BYTES, kindForMime, newPathname, clientToken, stat, saveLocal, remove, stream, embedUrl, mode, blobEnabled };
+module.exports = { parseRange, readHead, sniffKind, TYPES, ALL_TYPES, MAX_BYTES, kindForMime, newPathname, clientToken, stat, saveLocal, remove, stream, embedUrl, mode, blobEnabled };

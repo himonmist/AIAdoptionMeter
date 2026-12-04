@@ -9,7 +9,7 @@
 <div class="container page">
   <div class="flex between wrap mb-2 no-print">
     <a href="<%= admin && !user ? '/admin/participants' : '/me' %>" class="small">← Back to <%= admin && !user ? 'admin' : 'my dashboard' %></a>
-    <div class="flex"><button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ Print / save PDF</button></div>
+    <div class="flex"><button class="btn btn-ghost btn-sm" data-print>🖨️ Print / save PDF</button></div>
   </div>
 
   <div class="card glow result-hero">

@@ -6,7 +6,7 @@ const { one, all, run, insert, logActivity } = require('../src/db');
 const util = require('../src/util');
 const { platformStats } = require('../src/stats');
 const { sendMail } = require('../src/mailer');
-const { rateLimit } = require('../src/auth');
+const { rateLimit, loginBlocked } = require('../src/auth');
 
 const router = express.Router();
 
@@ -70,12 +70,21 @@ router.post('/t/:slug/register', rateLimit({ max: 30 }), async (req, res) => {
     const count = (await one('SELECT COUNT(*) AS n FROM enrollments WHERE training_id = ?', t.id)).n;
     return res.status(400).render('training', { title: `${t.title} – Register`, t, enrolled: false, count, form, errors, existing: Boolean(existing) });
   }
-  const uid = await insert(
-    'INSERT INTO users (name, email, phone, organization, designation, password_hash, last_login_at) VALUES (?,?,?,?,?,?,now())',
-    form.name, form.email, form.phone || null, form.organization || null, form.designation || null, bcrypt.hashSync(password, 10)
-  );
+  const pwHash = bcrypt.hashSync(password, 10);
+  let uid;
+  try {
+    uid = await insert(
+      'INSERT INTO users (name, email, phone, organization, designation, password_hash, last_login_at) VALUES (?,?,?,?,?,?,now())',
+      form.name, form.email, form.phone || null, form.organization || null, form.designation || null, pwHash
+    );
+  } catch (e) {
+    if (e.code !== '23505') throw e;
+    req.flash('error', 'This email is already registered. Please log in to join this training.');
+    return res.redirect(`/login?email=${encodeURIComponent(form.email)}`);
+  }
   await run('INSERT INTO enrollments (user_id, training_id) VALUES (?,?) ON CONFLICT DO NOTHING', uid, t.id);
   req.session.uid = uid;
+  req.session.uv = util.passwordVersion(pwHash);
   await logActivity({ actorType: 'user', actorId: uid, actorLabel: form.email, action: 'register', detail: `Registered for "${t.title}"`, trainingId: t.id, ip: req.ip });
   req.flash('success', `Welcome, ${form.name.split(' ')[0]}! You are registered. Let's measure your AI literacy before the training starts.`);
   res.redirect(t.pre_open ? `/assess/${t.id}/pre` : '/me');
@@ -84,28 +93,36 @@ router.post('/t/:slug/register', rateLimit({ max: 30 }), async (req, res) => {
 // ---- Login / logout ---------------------------------------------------------
 router.get('/login', async (req, res) => {
   if (res.locals.user) return res.redirect('/me');
-  if (req.query.next && /^\/[a-z0-9/_-]*$/i.test(req.query.next)) req.session.returnTo = req.query.next;
+  if (req.query.next) req.session.returnTo = util.safeRedirect(req.query.next);
   res.render('login', { title: 'Participant login', email: req.query.email || '' });
 });
 
 router.post('/login', rateLimit({ max: 20 }), async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
+  const blocked = await loginBlocked('login_failed', email, req.ip);
+  if (blocked) {
+    req.flash('error', blocked);
+    return res.redirect('/login?email=' + encodeURIComponent(email));
+  }
   const u = await one('SELECT * FROM users WHERE email = ?', email);
   if (!u || !bcrypt.compareSync(String(req.body.password || ''), u.password_hash)) {
+    await logActivity({ actorType: 'user', actorId: u ? u.id : null, actorLabel: email.slice(0, 100), action: 'login_failed', ip: req.ip });
     req.flash('error', 'Incorrect email or password.');
     return res.redirect('/login?email=' + encodeURIComponent(email));
   }
   req.session.uid = u.id;
+  req.session.uv = util.passwordVersion(u.password_hash);
+  req.session.csrf = util.randomToken(16);
   await run("UPDATE users SET last_login_at = now() WHERE id = ?", u.id);
   await logActivity({ actorType: 'user', actorId: u.id, actorLabel: u.email, action: 'login', ip: req.ip });
-  const to = req.session.returnTo || '/me';
+  const to = util.safeRedirect(req.session.returnTo, '/me');
   req.session.returnTo = null;
   res.redirect(to);
 });
 
 router.post('/logout', async (req, res) => {
   if (res.locals.user) await logActivity({ actorType: 'user', actorId: res.locals.user.id, actorLabel: res.locals.user.email, action: 'logout', ip: req.ip });
-  req.session.uid = null;
+  req.session = null;
   res.redirect('/');
 });
 
@@ -147,8 +164,10 @@ router.post('/reset/:token', async (req, res) => {
     req.flash('error', 'Password must be at least 6 characters.');
     return res.redirect(`/reset/${req.params.token}`);
   }
-  await run('UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?', bcrypt.hashSync(pw, 10), u.id);
+  const newHash = bcrypt.hashSync(pw, 10);
+  await run('UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?', newHash, u.id);
   req.session.uid = u.id;
+  req.session.uv = util.passwordVersion(newHash);
   await logActivity({ actorType: 'user', actorId: u.id, actorLabel: u.email, action: 'password_reset', ip: req.ip });
   req.flash('success', 'Your password has been updated.');
   res.redirect('/me');

@@ -2,7 +2,7 @@
 <div class="container page">
   <div class="page-head">
     <div><div class="muted">Hello 👋</div><h1><%= profile.name %></h1></div>
-    <a href="#profile" class="btn btn-ghost btn-sm" onclick="document.getElementById('profile').open=true">Edit profile</a>
+    <a href="#profile" class="btn btn-ghost btn-sm" data-open-details="profile">Edit profile</a>
   </div>
 
   <% if (openTrainings.length) { %>

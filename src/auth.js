@@ -28,4 +28,19 @@ function rateLimit({ windowMs = 15 * 60 * 1000, max = 20 } = {}) {
   };
 }
 
-module.exports = { requireUser, requireAdmin, rateLimit };
+/**
+ * Brute-force protection that works across serverless instances: counts recent failed logins in the
+ * database (activities table). Returns an error message when the account or network must wait.
+ */
+const FAIL_WINDOW_MIN = 15;
+async function loginBlocked(action, email, ip) {
+  const { one } = require('./db');
+  const r = await one(
+    `SELECT COUNT(*) FILTER (WHERE actor_label = ?) AS by_email, COUNT(*) FILTER (WHERE ip = ?) AS by_ip
+       FROM activities WHERE action = ? AND created_at > now() - interval '${FAIL_WINDOW_MIN} minutes'`,
+    String(email || '').slice(0, 100), ip || '', action);
+  if (r.by_email >= 8 || r.by_ip >= 40) return `Too many failed login attempts. Please wait ${FAIL_WINDOW_MIN} minutes and try again, or reset your password.`;
+  return null;
+}
+
+module.exports = { requireUser, requireAdmin, rateLimit, loginBlocked };

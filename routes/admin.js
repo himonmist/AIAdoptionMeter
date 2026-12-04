@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const QRCode = require('qrcode');
 const { one, all, run, insert, tx, logActivity } = require('../src/db');
 const util = require('../src/util');
-const { requireAdmin, rateLimit } = require('../src/auth');
+const { requireAdmin, rateLimit, loginBlocked } = require('../src/auth');
 const { trainingAnalytics, platformStats, parseRow } = require('../src/stats');
 const { sendResultEmail, sendMail, smtpConfigured, smtpProblem } = require('../src/mailer');
 const { QUESTIONS, DIMENSIONS, AI_TOOLS } = require('../src/questions');
@@ -29,18 +29,26 @@ router.get('/login', async (req, res) => {
   res.render('admin/login', { title: 'Admin login' });
 });
 router.post('/login', rateLimit({ max: 15 }), async (req, res) => {
-  const a = await one('SELECT * FROM admins WHERE email = ?', String(req.body.email || '').trim().toLowerCase());
+  const emailIn = String(req.body.email || '').trim().toLowerCase();
+  const blocked = await loginBlocked('admin_login_failed', emailIn.slice(0, 100), req.ip);
+  if (blocked) {
+    req.flash('error', blocked);
+    return res.redirect('/admin/login');
+  }
+  const a = await one('SELECT * FROM admins WHERE email = ?', emailIn);
   if (!a || !bcrypt.compareSync(String(req.body.password || ''), a.password_hash)) {
-    await logActivity({ actorType: 'admin', actorLabel: String(req.body.email || '').slice(0, 100), action: 'admin_login_failed', ip: req.ip });
+    await logActivity({ actorType: 'admin', actorLabel: emailIn.slice(0, 100), action: 'admin_login_failed', ip: req.ip });
     req.flash('error', 'Incorrect email or password.');
     return res.redirect('/admin/login');
   }
   req.session.aid = a.id;
+  req.session.av = util.passwordVersion(a.password_hash);
+  req.session.csrf = util.randomToken(16);
   await logActivity({ actorType: 'admin', actorId: a.id, actorLabel: a.email, action: 'admin_login', ip: req.ip });
   res.redirect('/admin');
 });
 router.post('/logout', async (req, res) => {
-  req.session.aid = null;
+  req.session = null;
   res.redirect('/admin/login');
 });
 
@@ -327,7 +335,9 @@ router.post('/settings/password', async (req, res) => {
     req.flash('error', 'New password must be at least 8 characters.');
     return res.redirect('/admin/settings');
   }
-  await run('UPDATE admins SET password_hash = ? WHERE id = ?', bcrypt.hashSync(pw, 10), a.id);
+  const newHash = bcrypt.hashSync(pw, 10);
+  await run('UPDATE admins SET password_hash = ? WHERE id = ?', newHash, a.id);
+  req.session.av = util.passwordVersion(newHash); // keep this session, sign out all others
   await log(req, 'admin_password_change', null);
   req.flash('success', 'Password changed.');
   res.redirect('/admin/settings');

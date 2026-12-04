@@ -159,6 +159,7 @@ CREATE INDEX IF NOT EXISTS idx_quizzes_training ON quizzes(training_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_quiz ON quiz_attempts(quiz_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_assess_training ON assessments(training_id, phase);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at);
+CREATE INDEX IF NOT EXISTS idx_activities_action ON activities(action, created_at);
 CREATE INDEX IF NOT EXISTS idx_enroll_training ON enrollments(training_id);
 `;
 
