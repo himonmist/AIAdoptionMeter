@@ -24,8 +24,13 @@
   </div>
   <div class="card">
     <h3>Email delivery</h3>
-    <p class="muted small">Status: <span class="pill <%= smtp ? 'ok' : 'warn' %>"><%= smtp ? 'SMTP configured' : 'Not configured: emails are saved to the outbox only' %></span></p>
+    <p class="muted small">Status: <span class="pill <%= smtp ? 'ok' : 'warn' %>"><%= smtp ? 'SMTP configured' : 'Not sending: ' + smtpProblem %></span></p>
     <p class="muted small">Configure with environment variables: <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>MAIL_FROM</code>. Gmail works with an App Password (smtp.gmail.com, port 465).</p>
+    <form method="post" action="/admin/settings/test-email" class="flex mt-2">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="email" name="to" placeholder="Send a test email to…" required>
+      <button class="btn btn-primary btn-sm">Send test</button>
+    </form>
   </div>
 </div>
 <%- include('_close') %>

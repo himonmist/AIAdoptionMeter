@@ -3,7 +3,7 @@
   <div><div class="muted">Welcome, <%= admin.name %></div><h1>Dashboard</h1></div>
   <a href="/admin/trainings/new" class="btn btn-primary">➕ Create training</a>
 </div>
-<% if (!smtp) { %><div class="flash info" style="width:auto;margin:0 0 1.5rem">ℹ️ <span>SMTP is not configured, so result emails are saved to the <a href="/admin/emails">Email outbox</a> instead of being sent. Set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>MAIL_FROM</code> to send real emails.</span></div><% } %>
+<% if (!smtp) { %><div class="flash info" style="width:auto;margin:0 0 1.5rem">ℹ️ <span>Result emails are not being sent (<b><%= smtpProblem %></b>). They are saved to the <a href="/admin/emails">Email outbox</a> instead. Set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>MAIL_FROM</code> to send real emails.</span></div><% } %>
 <div class="grid g4">
   <div class="card stat"><div class="label">Participants</div><div class="value"><%= stats.users %></div><div class="sub">registered accounts</div></div>
   <div class="card stat"><div class="label">Assessments</div><div class="value"><%= stats.assessments %></div><div class="sub"><%= stats.trainings %> published trainings</div></div>

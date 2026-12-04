@@ -6,7 +6,14 @@ const { BADGES, recommendations } = require('./scoring');
 
 let transporter = null;
 function smtpConfigured() {
-  return Boolean(process.env.SMTP_HOST);
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+/** Human-readable reason why email is not being sent, or null when SMTP is fully configured. */
+function smtpProblem() {
+  if (!process.env.SMTP_HOST) return 'SMTP_HOST is not set';
+  if (!process.env.SMTP_USER) return 'SMTP_USER is not set';
+  if (!process.env.SMTP_PASS) return 'SMTP_PASS (Gmail App Password) is not set';
+  return null;
 }
 function getTransporter() {
   if (!smtpConfigured()) return null;
@@ -16,7 +23,11 @@ function getTransporter() {
       host: process.env.SMTP_HOST,
       port,
       secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+      // Gmail App Passwords are shown with spaces ("abcd efgh ijkl mnop"); strip them.
+      auth: { user: process.env.SMTP_USER.trim(), pass: String(process.env.SMTP_PASS).replace(/\s+/g, '') },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     });
   }
   return transporter;
@@ -28,7 +39,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 async function sendMail({ to, subject, html, assessmentId = null }) {
   const t = getTransporter();
   let status = 'logged';
-  let error = null;
+  let error = t ? null : smtpProblem();
   if (t) {
     try {
       await t.sendMail({
@@ -40,7 +51,9 @@ async function sendMail({ to, subject, html, assessmentId = null }) {
       status = 'sent';
     } catch (e) {
       status = 'failed';
-      error = e.message;
+      error = /Invalid login|BadCredentials|535/i.test(e.message)
+        ? 'Gmail rejected the login: check SMTP_USER and that SMTP_PASS is a valid 16-character Google App Password (2-Step Verification must be on). ' + e.message
+        : e.message;
       console.error('Email failed:', e.message);
     }
   }
@@ -110,4 +123,4 @@ async function sendResultEmail(assessmentId, baseUrl, extra = {}) {
   return sendMail({ to: user.email, subject, html, assessmentId: a.id });
 }
 
-module.exports = { sendMail, sendResultEmail, resultEmail, smtpConfigured };
+module.exports = { sendMail, sendResultEmail, resultEmail, smtpConfigured, smtpProblem };

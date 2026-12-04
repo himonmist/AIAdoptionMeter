@@ -6,7 +6,7 @@ const { one, all, run, insert, tx, logActivity } = require('../src/db');
 const util = require('../src/util');
 const { requireAdmin, rateLimit } = require('../src/auth');
 const { trainingAnalytics, platformStats, parseRow } = require('../src/stats');
-const { sendResultEmail, smtpConfigured } = require('../src/mailer');
+const { sendResultEmail, sendMail, smtpConfigured, smtpProblem } = require('../src/mailer');
 const { QUESTIONS, DIMENSIONS, AI_TOOLS } = require('../src/questions');
 
 const router = express.Router();
@@ -19,6 +19,7 @@ router.use(async (req, res, next) => {
   res.locals.apath = req.path;
   req.adminEmail = res.locals.admin ? res.locals.admin.email : null;
   res.locals.smtp = smtpConfigured();
+  res.locals.smtpProblem = smtpProblem();
   next();
 });
 
@@ -257,7 +258,7 @@ router.post('/assessments/:id/resend', async (req, res) => {
   if (!a) return res.redirect('/admin');
   const r = await sendResultEmail(a.id, util.baseUrl(req));
   await log(req, 'email_resend', `Assessment #${a.id}: ${r && r.status}`, a.training_id);
-  req.flash(r && r.status === 'failed' ? 'error' : 'success', r && r.status === 'sent' ? 'Result email sent.' : r && r.status === 'logged' ? 'SMTP is not configured: the email was saved to the Email outbox.' : `Email failed: ${r && r.error}`);
+  req.flash(r && r.status === 'sent' ? 'success' : 'error', r && r.status === 'sent' ? 'Result email sent.' : r && r.status === 'logged' ? `Email not sent (${r.error}). Saved to the Email outbox.` : `Email failed: ${r && r.error}`);
   res.redirect(req.get('referer') || '/admin');
 });
 
@@ -328,6 +329,23 @@ router.post('/settings/password', async (req, res) => {
   await run('UPDATE admins SET password_hash = ? WHERE id = ?', bcrypt.hashSync(pw, 10), a.id);
   await log(req, 'admin_password_change', null);
   req.flash('success', 'Password changed.');
+  res.redirect('/admin/settings');
+});
+
+router.post('/settings/test-email', async (req, res) => {
+  const to = String(req.body.to || '').trim().toLowerCase();
+  if (!util.isEmail(to)) {
+    req.flash('error', 'Enter a valid email address.');
+    return res.redirect('/admin/settings');
+  }
+  const r = await sendMail({
+    to,
+    subject: 'AI Literacy Meter: test email',
+    html: '<p>This is a test email from <b>AI Literacy Meter</b>. If you can read this, result emails are working. ✅</p>',
+  });
+  await log(req, 'email_test', `${r.status} → ${to}${r.error ? ' (' + r.error.slice(0, 160) + ')' : ''}`);
+  if (r.status === 'sent') req.flash('success', `Test email sent to ${to}. Check the inbox (and spam folder).`);
+  else req.flash('error', `Test email not sent: ${r.error || r.status}`);
   res.redirect('/admin/settings');
 });
 

@@ -129,7 +129,7 @@ router.post('/assess/:tid/:phase', requireUser, async (req, res) => {
   // Serverless-safe: send the result email before responding (bounded by a timeout).
   try {
     const r = await Promise.race([sendResultEmail(id, base), new Promise((resolve) => setTimeout(() => resolve(null), 9000))]);
-    await logActivity({ actorType: 'system', action: 'email_result', detail: `${r ? r.status : 'timeout'} → ${res.locals.user.email}`, trainingId: t.id });
+    await logActivity({ actorType: 'system', action: 'email_result', detail: `${r ? r.status : 'timeout'} → ${res.locals.user.email}${r && r.error ? ` (${r.error.slice(0, 160)})` : ''}`, trainingId: t.id });
   } catch (e) {
     console.error('result email error', e);
   }
