@@ -107,3 +107,13 @@ test('media cache: Blob files are downloaded once to disk and later ranges are s
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('browser scripts use .js files: static hosts (Vercel, Hostinger) serve .mjs as text/plain, which browsers refuse to run', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const pub = path.join(__dirname, '..', 'public');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  assert.deepEqual(walk(pub).filter((f) => f.endsWith('.mjs')), []);
+  const viewer = fs.readFileSync(path.join(pub, 'js', 'pdf-viewer.js'), 'utf8');
+  for (const m of viewer.matchAll(/'(\/vendor\/[^'?]+)/g)) assert.ok(fs.existsSync(path.join(pub, m[1])), m[1]);
+});

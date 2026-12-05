@@ -1,8 +1,8 @@
 // View-only PDF viewer: the document is fetched in small authenticated byte ranges, on demand, and drawn on canvases
 // (no text layer, no download/print controls), with a participant watermark on every page.
-import * as pdfjsLib from '/vendor/pdfjs/pdf.min.mjs';
+import * as pdfjsLib from '/vendor/pdfjs/pdf.min.js?v=4.10.38';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js?v=4.10.38';
 
 const box = document.getElementById('pdf');
 const scroll = document.getElementById('pdf-scroll');
