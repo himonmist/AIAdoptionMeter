@@ -2,7 +2,6 @@
 /** Public certificate verification + PDF download for the certificate holder (or an admin). */
 const express = require('express');
 const { one } = require('../src/db');
-const util = require('../src/util');
 const { isUid, certificatePdf } = require('../src/certificates');
 
 const router = express.Router();
@@ -47,7 +46,7 @@ router.get('/certificates/:file', async (req, res) => {
     }
     return res.status(404).render('error', { title: 'Certificate not found', message: 'This certificate does not exist or belongs to another participant.' });
   }
-  const pdf = await certificatePdf(cert, util.baseUrl(req));
+  const pdf = await certificatePdf(cert);
   res.set({
     'Content-Type': 'application/pdf',
     'Content-Disposition': `${req.query.view ? 'inline' : 'attachment'}; filename="Certificate-${cert.uid}.pdf"`,

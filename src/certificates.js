@@ -8,6 +8,11 @@ const { renderCertificatePdf, isDesign } = require('./certificate-pdf');
 const { sendMail } = require('./mailer');
 const util = require('./util');
 
+// Certificate links (QR code, verification link, emails) always use one permanent address, whichever
+// deployment (Vercel or Hostinger) issues or emails the certificate. Override with CERT_BASE_URL.
+const DEFAULT_CERT_BASE = 'https://ai-literacy-meter.hasanmahfuz.site';
+const certBase = () => String(process.env.CERT_BASE_URL || DEFAULT_CERT_BASE).trim().replace(/\/+$/, '');
+
 const UID_RE = /^[A-Z0-9]{1,10}-\d{4}-T\d{1,9}-\d{6,}$/;
 const isUid = (s) => typeof s === 'string' && UID_RE.test(s);
 const cleanPrefix = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'ALM';
@@ -78,7 +83,8 @@ async function issueCertificate(trainingId, userId, { source = 'auto', refresh =
 }
 
 /** Renders a certificate's PDF from its frozen snapshot (images come from the current template). */
-async function certificatePdf(cert, base) {
+async function certificatePdf(cert) {
+  const base = certBase();
   const snap = JSON.parse(cert.snapshot);
   const tpl = cert.template_id
     ? await one(`SELECT ct.logo, ct.organizer_logo, s.signature FROM cert_templates ct LEFT JOIN cert_signatories s ON s.id = ct.signatory_id WHERE ct.id = ?`, cert.template_id)
@@ -108,13 +114,14 @@ function certificateEmailHtml({ name, title, uid, verifyUrl, meUrl }) {
 }
 
 /** Emails the certificate PDF to the participant's own email address. */
-async function emailCertificate(cert, base) {
+async function emailCertificate(cert) {
+  const base = certBase();
   const user = await one('SELECT name, email FROM users WHERE id = ?', cert.user_id);
   const snap = JSON.parse(cert.snapshot);
   if (!user || !user.email) return { status: 'failed', error: 'No email address on file.' };
   let pdf;
   try {
-    pdf = await certificatePdf(cert, base);
+    pdf = await certificatePdf(cert);
   } catch (e) {
     await run("UPDATE certificates SET email_status = 'failed', email_error = ? WHERE id = ?", 'Could not create the PDF: ' + e.message, cert.id);
     return { status: 'failed', error: e.message };
@@ -134,14 +141,14 @@ async function emailCertificate(cert, base) {
  * Called after a participant submits the post-assessment: issues and emails the certificate when the
  * training has a template selected and automatic certificates switched on. Never throws.
  */
-async function autoIssueAfterPost(trainingId, userId, base) {
+async function autoIssueAfterPost(trainingId, userId) {
   try {
     const t = await one('SELECT id, cert_template_id, cert_auto FROM trainings WHERE id = ?', trainingId);
     if (!t || !t.cert_template_id || !t.cert_auto) return null;
     const r = await issueCertificate(trainingId, userId, { source: 'auto' });
     if (r.error || !r.created) return r;
     await logActivity({ actorType: 'system', action: 'certificate_issue', detail: `${r.cert.uid} → ${r.user.email} (automatic)`, trainingId });
-    const m = await Promise.race([emailCertificate(r.cert, base), new Promise((res) => setTimeout(() => res({ status: 'timeout' }), 12000))]);
+    const m = await Promise.race([emailCertificate(r.cert), new Promise((res) => setTimeout(() => res({ status: 'timeout' }), 12000))]);
     await logActivity({ actorType: 'system', action: 'email_certificate', detail: `${m.status} → ${r.user.email}${m.error ? ` (${String(m.error).slice(0, 160)})` : ''}`, trainingId });
     return r;
   } catch (e) {
@@ -155,4 +162,4 @@ async function certificatesForUser(userId) {
   return all("SELECT uid, training_id, status, issued_at FROM certificates WHERE user_id = ? ORDER BY id DESC", userId);
 }
 
-module.exports = { isUid, cleanPrefix, templateFor, issueCertificate, certificatePdf, emailCertificate, autoIssueAfterPost, certificatesForUser };
+module.exports = { certBase, isUid, cleanPrefix, templateFor, issueCertificate, certificatePdf, emailCertificate, autoIssueAfterPost, certificatesForUser };

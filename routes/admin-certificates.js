@@ -180,7 +180,7 @@ router.get('/certificates/templates/:id/preview.pdf', async (req, res) => {
     trainer_name: tpl.signatory_name || '',
     trainer_title: tpl.signatory_title || 'Chief Trainer',
     certificate_id: `${tpl.id_prefix}-${year}-T${t ? t.id : 0}-000000`,
-  }, { design: tpl.design, verifyUrl: `${util.baseUrl(req)}/verify`, signature: tpl.signature, logo: tpl.logo, organizerLogo: tpl.organizer_logo });
+  }, { design: tpl.design, verifyUrl: `${certs.certBase()}/verify`, signature: tpl.signature, logo: tpl.logo, organizerLogo: tpl.organizer_logo });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="certificate-preview.pdf"', 'Cache-Control': 'no-store' });
   res.end(pdf);
 });
@@ -270,7 +270,7 @@ router.post('/certificates/t/:tid/issue', async (req, res) => {
   if (!r.error) {
     if (r.created) await log(req, 'certificate_issue', `${r.cert.uid} → ${r.user.email}`, tid);
     if (req.body.email === '1') {
-      mail = await certs.emailCertificate(r.cert, util.baseUrl(req));
+      mail = await certs.emailCertificate(r.cert);
       await log(req, 'email_certificate', `${mail.status} → ${r.user.email}${mail.error ? ` (${String(mail.error).slice(0, 160)})` : ''}`, tid);
     }
   }
@@ -316,7 +316,7 @@ router.post('/certificates/t/:tid/add', async (req, res) => {
       kind = 'error';
     } else {
       if (r.created) await log(req, 'certificate_issue', `${r.cert.uid} → ${f.email}`, t.id);
-      const m = await certs.emailCertificate(r.cert, util.baseUrl(req));
+      const m = await certs.emailCertificate(r.cert);
       await log(req, 'email_certificate', `${m.status} → ${f.email}${m.error ? ` (${String(m.error).slice(0, 160)})` : ''}`, t.id);
       msg += ` Certificate ${r.cert.uid} issued${m.status === 'sent' ? ' and emailed.' : `, but the email was not sent (${m.error || m.status}).`}`;
       if (m.status !== 'sent') kind = 'error';
@@ -340,7 +340,7 @@ router.post('/certificates/c/:uid/email', async (req, res) => {
     req.flash('error', 'Restore the certificate before emailing it.');
     return res.redirect(`/admin/certificates/t/${c.training_id}`);
   }
-  const m = await certs.emailCertificate(c, util.baseUrl(req));
+  const m = await certs.emailCertificate(c);
   const u = await one('SELECT email FROM users WHERE id = ?', c.user_id);
   await log(req, 'email_certificate', `${m.status} → ${u ? u.email : ''}${m.error ? ` (${String(m.error).slice(0, 160)})` : ''}`, c.training_id);
   req.flash(m.status === 'sent' ? 'success' : 'error', m.status === 'sent' ? `Certificate ${c.uid} emailed to ${u.email}.` : `Email ${m.status}: ${m.error || ''}`);

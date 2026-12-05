@@ -145,7 +145,7 @@ router.post('/assess/:tid/:phase', requireUser, async (req, res) => {
       console.error('result email error', e);
     }
   })();
-  const certificate = phase === 'post' ? autoIssueAfterPost(t.id, uid, base) : null;
+  const certificate = phase === 'post' ? autoIssueAfterPost(t.id, uid) : null;
   await Promise.all([resultMail, certificate]);
   res.redirect(`/result/${id}?new=1`);
 });

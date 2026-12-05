@@ -172,6 +172,9 @@ test('submitting the post-assessment issues the certificate and emails it as a P
   assert.match(certMail, /To: amy@test\.local/);
   assert.match(certMail, new RegExp(`Certificate-${cert.uid}\\.pdf`));
   assert.match(certMail, /Content-Type: application\/pdf/);
+  // links use the permanent certificate address, not the address of the server that sent the email
+  assert.match(certMail.replace(/=\r?\n/g, '').replace(/=3D/g, '='), new RegExp(`https://ai-literacy-meter\\.hasanmahfuz\\.site/verify/${cert.uid}`));
+  assert.doesNotMatch(certMail, /127\.0\.0\.1/);
   assert.equal(mails.filter((m) => /To: amy@test\.local/.test(m)).length, 2, 'result email still sent too');
 
   // result page + dashboard offer the download
