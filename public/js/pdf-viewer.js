@@ -35,9 +35,13 @@ async function fetchRange(src, begin, end) {
 
 // Progressive loading: PDF.js asks only for the byte ranges it needs, so the first page shows
 // after a small download instead of after the whole file.
-const CHUNK = 256 * 1024;
+// Each request has a fixed cost (login check + storage round trip), so use few, larger requests:
+// a PDF up to 3.5 MB (the server's per-response cap) loads in one request, larger ones in 1 MB ranges.
+const CHUNK = 1024 * 1024;
+const WHOLE = 3.5 * 1024 * 1024;
 async function openDocument(src) {
-  const first = await fetchRange(src, 0, CHUNK);
+  const size = Number(box.getAttribute('data-size')) || 0;
+  const first = await fetchRange(src, 0, size && size <= WHOLE ? size : CHUNK);
   const length = first.total || Number(box.getAttribute('data-size')) || first.data.length;
   if (first.data.length >= length) {
     return pdfjsLib.getDocument({ data: first.data, isEvalSupported: false, enableXfa: false }).promise;

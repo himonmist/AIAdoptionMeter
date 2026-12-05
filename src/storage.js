@@ -11,6 +11,8 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const util = require('./util');
 
+const crypto = require('node:crypto');
+
 const LOCAL_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'data', 'uploads');
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_MB || 1024) * 1024 * 1024;
 const CHUNK = 3.5 * 1024 * 1024; // keep each streamed range well under serverless response limits
@@ -152,6 +154,7 @@ async function saveLocal(req, pathname) {
 async function remove(key, storage) {
   try {
     if (storage === 'blob') {
+      dropCache(key);
       const { del } = require('@vercel/blob');
       await del(key);
     } else if (storage === 'local') {
@@ -161,6 +164,72 @@ async function remove(key, storage) {
   } catch (e) {
     console.error('storage remove failed', e.message);
   }
+}
+
+
+// ---- Disk cache for Blob files (long-running servers such as Hostinger) ---------------------------
+// Each range request to Vercel Blob costs a round trip from the server to the store. On a server with
+// a persistent disk the whole file is downloaded once in the background and later requests are
+// served from disk. Not used on Vercel (serverless instances are short-lived).
+// Kept inside the app's private data folder (never served as a static file).
+const CACHE_DIR = process.env.MEDIA_CACHE_DIR || path.join(__dirname, '..', 'data', 'media-cache');
+const CACHE_MAX = Number(process.env.MEDIA_CACHE_MB || 1024) * 1024 * 1024;
+const cacheEnabled = () => !process.env.VERCEL && process.env.MEDIA_CACHE !== 'off';
+const cachePath = (key) => path.join(CACHE_DIR, crypto.createHash('sha256').update(String(key)).digest('hex'));
+const filling = new Map();
+
+function cachedFile(m) {
+  if (!cacheEnabled()) return null;
+  const p = cachePath(m.file_key);
+  try {
+    const st = fs.statSync(p);
+    if (st.size === Number(m.size_bytes)) {
+      fs.utimes(p, new Date(), st.mtime, () => {});
+      return p;
+    }
+  } catch { /* not cached */ }
+  return null;
+}
+
+function evict() {
+  try {
+    const files = fs.readdirSync(CACHE_DIR).filter((f) => !f.endsWith('.part')).map((f) => {
+      const p = path.join(CACHE_DIR, f);
+      const st = fs.statSync(p);
+      return { p, size: st.size, used: st.atimeMs };
+    }).sort((a, b) => a.used - b.used);
+    let total = files.reduce((n, f) => n + f.size, 0);
+    for (const f of files) {
+      if (total <= CACHE_MAX) break;
+      fs.rmSync(f.p, { force: true });
+      total -= f.size;
+    }
+  } catch { /* best effort */ }
+}
+
+/** Downloads a Blob file to the disk cache in the background (once per file at a time). */
+function fillCache(m) {
+  if (!cacheEnabled() || filling.has(m.file_key) || Number(m.size_bytes) > CACHE_MAX / 2) return;
+  const dest = cachePath(m.file_key);
+  const tmp = `${dest}.${process.pid}.part`;
+  const job = (async () => {
+    fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
+    const { get } = require('@vercel/blob');
+    const r = await get(m.file_key, { access: 'private' });
+    if (!r || !r.stream) return;
+    await require('node:stream/promises').pipeline(Readable.fromWeb(r.stream), fs.createWriteStream(tmp, { mode: 0o600 }));
+    if (fs.statSync(tmp).size !== Number(m.size_bytes)) throw new Error('size mismatch');
+    fs.renameSync(tmp, dest);
+    evict();
+  })().catch((e) => {
+    fs.rmSync(tmp, { force: true });
+    console.error('media cache fill failed', e.message);
+  }).finally(() => filling.delete(m.file_key));
+  filling.set(m.file_key, job);
+}
+
+function dropCache(key) {
+  try { fs.rmSync(cachePath(key), { force: true }); } catch { /* ignore */ }
 }
 
 function parseRange(header, size) {
@@ -208,6 +277,9 @@ async function stream(m, req, res) {
   if (req.method === 'HEAD') return res.end();
 
   if (m.storage === 'blob') {
+    const disk = cachedFile(m);
+    if (disk) return fs.createReadStream(disk, { start, end }).pipe(res);
+    fillCache(m);
     const { get } = require('@vercel/blob');
     const r = await get(m.file_key, { access: 'private', headers: { range: `bytes=${start}-${end}` } });
     if (!r || !r.stream) return res.status(404).end();

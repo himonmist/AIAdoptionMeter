@@ -64,20 +64,49 @@ router.get('/learn/:tid', async (req, res) => {
   });
 });
 
+// Recently granted (viewer, material) pairs, so the many range requests of one video/PDF don't each
+// repeat the access queries. Short-lived, and keyed by the session's password version so a password
+// change (which logs other devices out) also ends cached access.
+const grants = new Map();
+const GRANT_MS = 60 * 1000;
+function grantKey(req, res, id) {
+  if (res.locals.admin) return `a${res.locals.admin.id}:${req.session.av}:${id}`;
+  if (res.locals.user) return `u${res.locals.user.id}:${req.session.uv}:${id}`;
+  return null;
+}
+
+/** One query: the material plus whether this participant may view it. */
+async function mediaFor(req, res, id) {
+  if (res.locals.admin) return one('SELECT * FROM materials WHERE id = ?', id);
+  if (!res.locals.user) return null;
+  const uid = res.locals.user.id;
+  return one(
+    `SELECT m.* FROM materials m JOIN trainings t ON t.id = m.training_id
+      WHERE m.id = ? AND m.published = 1 AND t.status <> 'draft'
+        AND EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.training_id = t.id)
+        AND EXISTS (SELECT 1 FROM assessments a WHERE a.user_id = ? AND a.training_id = t.id AND a.phase = 'pre')`,
+    id, uid, uid);
+}
+
 /** Streams a file to the course player only. There is no public URL and no download response. */
 router.get('/learn/media/:id', async (req, res) => {
-  const m = await one('SELECT * FROM materials WHERE id = ?', Number(req.params.id));
-  if (!m || m.kind === 'link' || !m.file_key) return res.status(404).end();
-  if (!res.locals.admin) {
-    if (!res.locals.user || !m.training_id || !m.published) return res.status(403).end();
-    const v = await learnAccess(res.locals.user.id, m.training_id);
-    if (v.error) return res.status(403).end();
-  }
+  const id = Number(req.params.id);
   // Opening the file address directly in a browser tab is refused; it only loads inside the player.
   if (req.get('sec-fetch-dest') === 'document' || req.get('sec-fetch-site') === 'cross-site') {
     return res.status(403).type('text').send('This material can only be viewed inside the AI Literacy Meter course player.');
   }
-  await storage.stream(m, req, res);
+  const key = grantKey(req, res, id);
+  if (!key) return res.status(403).end();
+  let g = grants.get(key);
+  if (!g || g.until < Date.now()) {
+    const m = await mediaFor(req, res, id);
+    if (!m) return res.status(res.locals.admin || !(await one('SELECT 1 AS x FROM materials WHERE id = ?', id)) ? 404 : 403).end();
+    if (m.kind === 'link' || !m.file_key) return res.status(404).end();
+    g = { m, until: Date.now() + GRANT_MS };
+    grants.set(key, g);
+    if (grants.size > 5000) grants.clear();
+  }
+  await storage.stream(g.m, req, res);
 });
 
 router.post('/learn/progress', async (req, res) => {

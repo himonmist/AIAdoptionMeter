@@ -53,3 +53,57 @@ test('storage: uploads are disabled (not silently stored on local disk) for a sh
   }
   assert.equal(storage.mode(), 'local', 'local development without a database URL');
 });
+
+test('media cache: Blob files are downloaded once to disk and later ranges are served locally', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alm-cache-'));
+  process.env.MEDIA_CACHE_DIR = dir;
+  const blobPath = require.resolve('@vercel/blob');
+  const realBlob = require.cache[blobPath];
+  const data = Buffer.from('%PDF-1.4 ' + 'x'.repeat(5000));
+  let fullGets = 0;
+  let rangeGets = 0;
+  require.cache[blobPath] = { id: blobPath, filename: blobPath, loaded: true, exports: {
+    get: async (key, opts) => {
+      const range = opts.headers && opts.headers.range;
+      let body = data;
+      let headers = new Headers();
+      if (range) {
+        rangeGets++;
+        const [, a, b] = /bytes=(\d+)-(\d+)/.exec(range);
+        body = data.subarray(Number(a), Number(b) + 1);
+        headers = new Headers({ 'content-range': `bytes ${a}-${b}/${data.length}` });
+      } else fullGets++;
+      return { stream: new Blob([body]).stream(), headers };
+    },
+  } };
+  delete require.cache[require.resolve('../src/storage')];
+  const st = require('../src/storage');
+  try {
+    const m = { storage: 'blob', file_key: 'materials/abc/doc.pdf', size_bytes: data.length, mime: 'application/pdf' };
+    const serve = (range) => new Promise((resolve) => {
+      const { PassThrough } = require('node:stream');
+      const res = new PassThrough();
+      const chunks = [];
+      res.setHeader = () => {}; res.status = () => res;
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+      st.stream(m, { headers: { range }, method: 'GET' }, res);
+    });
+    assert.deepEqual(await serve('bytes=0-9'), data.subarray(0, 10)); // first view: from Blob + background download
+    for (let i = 0; i < 50 && !fs.readdirSync(dir).some((f) => !f.endsWith('.part')); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(fullGets, 1, 'whole file downloaded once');
+    const before = rangeGets;
+    assert.deepEqual(await serve('bytes=100-199'), data.subarray(100, 200));
+    assert.equal(rangeGets, before, 'later ranges come from disk, not Blob');
+    await st.remove(m.file_key, 'blob').catch(() => {});
+    assert.equal(fs.readdirSync(dir).length, 0, 'deleting the material removes the cached copy');
+  } finally {
+    if (realBlob) require.cache[blobPath] = realBlob; else delete require.cache[blobPath];
+    delete require.cache[require.resolve('../src/storage')];
+    delete process.env.MEDIA_CACHE_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
