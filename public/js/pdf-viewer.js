@@ -1,4 +1,4 @@
-// View-only PDF viewer: the document is fetched in small authenticated chunks and drawn on canvases
+// View-only PDF viewer: the document is fetched in small authenticated byte ranges, on demand, and drawn on canvases
 // (no text layer, no download/print controls), with a participant watermark on every page.
 import * as pdfjsLib from '/vendor/pdfjs/pdf.min.mjs';
 
@@ -10,12 +10,14 @@ const loading = document.getElementById('pdf-loading');
 const loadText = document.getElementById('pdf-load-text');
 const wmText = document.getElementById('stage').getAttribute('data-wm');
 
-async function fetchAll(src) {
+// Fetches one byte range of the document (the server caps each response, so long ranges are
+// read in several requests).
+async function fetchRange(src, begin, end) {
   const parts = [];
-  let total = Number(box.getAttribute('data-size')) || 0;
-  let pos = 0;
-  do {
-    const r = await fetch(src, { headers: { Range: `bytes=${pos}-` }, credentials: 'same-origin', cache: 'no-store' });
+  let pos = begin;
+  let total = 0;
+  while (pos < end) {
+    const r = await fetch(src, { headers: { Range: `bytes=${pos}-${end - 1}` }, credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) throw new Error(r.status === 403 ? 'You do not have access to this document.' : `Could not load the document (${r.status}).`);
     const cr = /\/(\d+)$/.exec(r.headers.get('content-range') || '');
     if (cr) total = Number(cr[1]);
@@ -23,13 +25,35 @@ async function fetchAll(src) {
     if (!buf.length) break;
     parts.push(buf);
     pos += buf.length;
-    if (!cr) break; // full response
-    if (total) loadText.textContent = `Loading document… ${Math.round((pos / total) * 100)}%`;
-  } while (pos < total);
-  const out = new Uint8Array(pos);
+    if (!cr) break;
+  }
+  const out = new Uint8Array(pos - begin);
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
+  return { data: out, total };
+}
+
+// Progressive loading: PDF.js asks only for the byte ranges it needs, so the first page shows
+// after a small download instead of after the whole file.
+const CHUNK = 256 * 1024;
+async function openDocument(src) {
+  const first = await fetchRange(src, 0, CHUNK);
+  const length = first.total || Number(box.getAttribute('data-size')) || first.data.length;
+  if (first.data.length >= length) {
+    return pdfjsLib.getDocument({ data: first.data, isEvalSupported: false, enableXfa: false }).promise;
+  }
+  const transport = new pdfjsLib.PDFDataRangeTransport(length, first.data);
+  let loaded = first.data.length;
+  transport.requestDataRange = (begin, end) => {
+    fetchRange(src, begin, end).then(({ data }) => {
+      transport.onDataRange(begin, data);
+      loaded += data.length;
+      if (loadText.isConnected) loadText.textContent = `Loading document… ${Math.min(99, Math.round((loaded / length) * 100))}%`;
+    }).catch((e) => { if (loadText.isConnected) loading.textContent = `⚠️ ${e.message || e}`; });
+  };
+  const task = pdfjsLib.getDocument({ range: transport, length, rangeChunkSize: CHUNK, disableStream: true, disableAutoFetch: false, isEvalSupported: false, enableXfa: false });
+  transport.transportReady();
+  return task.promise;
 }
 
 let doc;
@@ -77,6 +101,13 @@ async function render(n) {
   if (!p || p.rendered === scale) return;
   p.rendered = scale;
   const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  if (Math.abs(base.width - p.w) > 1 || Math.abs(base.height - p.h) > 1) {
+    p.w = base.width;
+    p.h = base.height;
+    p.el.style.width = `${Math.floor(p.w * scale)}px`;
+    p.el.style.height = `${Math.floor(p.h * scale)}px`;
+  }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const vp = page.getViewport({ scale: scale * dpr });
   const canvas = document.createElement('canvas');
@@ -90,8 +121,7 @@ async function render(n) {
 
 async function main() {
   try {
-    const data = await fetchAll(box.getAttribute('data-src'));
-    doc = await pdfjsLib.getDocument({ data, isEvalSupported: false, enableXfa: false }).promise;
+    doc = await openDocument(box.getAttribute('data-src'));
   } catch (e) {
     loading.textContent = `⚠️ ${e.message || e}`;
     return;
@@ -104,7 +134,7 @@ async function main() {
   scale = fitScale;
   const wmBg = window.watermarkUrl ? window.watermarkUrl(wmText) : '';
   for (let n = 1; n <= doc.numPages; n++) {
-    const vp = n === 1 ? v1 : (await doc.getPage(n)).getViewport({ scale: 1 });
+    const vp = v1; // real size is applied when the page is rendered
     const el = document.createElement('div');
     el.className = 'pdf-page';
     el.dataset.n = n;
