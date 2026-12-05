@@ -321,7 +321,19 @@ router.get('/questions', async (req, res) => res.render('admin/questions', { tit
 
 router.get('/settings', async (req, res) => {
   const admins = await all('SELECT id, name, email, created_at FROM admins ORDER BY id');
-  res.render('admin/settings', { title: 'Settings', admins });
+  const { driver } = require('../src/db');
+  const server = {
+    host: req.get('host'),
+    appUrl: process.env.APP_URL || '(not set: links use the request host)',
+    platform: process.env.VERCEL ? 'Vercel' : 'Node.js server',
+    node: process.version,
+    db: (await driver()).kind,
+    storage: require('../src/storage').mode(),
+    https: req.secure,
+    ip: req.ip,
+    trustProxy: req.app.get('trust proxy'),
+  };
+  res.render('admin/settings', { title: 'Settings', admins, server });
 });
 
 router.post('/settings/password', async (req, res) => {

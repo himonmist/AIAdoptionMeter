@@ -12,7 +12,8 @@ const { BADGES } = require('./scoring');
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
-app.set('trust proxy', 1);
+// Number of reverse proxies in front of the app (Vercel: 1). Used for the client IP and HTTPS detection.
+app.set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY || '') ? Number(process.env.TRUST_PROXY) : 1);
 app.disable('x-powered-by');
 
 // ---- Admin bootstrap -------------------------------------------------------
@@ -76,6 +77,16 @@ app.use(
     secure: process.env.COOKIE_SECURE === 'true',
   })
 );
+// If a hosting proxy does not report HTTPS (X-Forwarded-Proto), a secure cookie cannot be set and every
+// request would fail. Fall back to a normal cookie for that request instead (HSTS still forces HTTPS).
+let warnedProto = false;
+app.use((req, res, next) => {
+  if (process.env.COOKIE_SECURE === 'true' && !req.secure && req.sessionOptions) {
+    req.sessionOptions.secure = false;
+    if (!warnedProto) { warnedProto = true; console.warn('COOKIE_SECURE is on but the request is not seen as HTTPS: check TRUST_PROXY / proxy headers.'); }
+  }
+  next();
+});
 
 // Make sure the database schema and first admin exist (once per process / serverless instance)
 app.use(async (req, res, next) => {
@@ -122,6 +133,16 @@ app.use((req, res, next) => {
     return res.status(403).render('error', { title: 'Session expired', message: 'Your session expired or the form was out of date. Please go back, refresh the page and try again.' });
   }
   next();
+});
+
+// Health check for hosting panels / uptime monitors (no secrets, no session needed)
+app.get('/healthz', async (req, res) => {
+  try {
+    await one('SELECT 1 AS ok');
+    res.set('Cache-Control', 'no-store').json({ ok: true, db: 'up' });
+  } catch {
+    res.status(503).json({ ok: false, db: 'down' });
+  }
 });
 
 app.use(require('../routes/public'));

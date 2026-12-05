@@ -32,5 +32,16 @@
       <button class="btn btn-primary btn-sm">Send test</button>
     </form>
   </div>
+  <div class="card">
+    <h3>Server diagnostics</h3>
+    <div class="ctrl-row small"><span class="muted">Platform</span><b><%= server.platform %> · <%= server.node %></b></div>
+    <div class="ctrl-row small"><span class="muted">This address</span><b><%= server.host %></b></div>
+    <div class="ctrl-row small"><span class="muted">APP_URL (email links)</span><b><%= server.appUrl %></b></div>
+    <div class="ctrl-row small"><span class="muted">Database</span><span class="pill <%= server.db === 'postgres' ? 'ok' : 'warn' %>"><%= server.db === 'postgres' ? 'Postgres (Neon)' : server.db %></span></div>
+    <div class="ctrl-row small"><span class="muted">File storage</span><span class="pill <%= server.storage === 'blob' ? 'ok' : 'warn' %>"><%= server.storage === 'blob' ? 'Vercel Blob (private)' : server.storage === 'local' ? 'Local disk' : 'Not configured: set BLOB_READ_WRITE_TOKEN' %></span></div>
+    <div class="ctrl-row small"><span class="muted">HTTPS detected</span><span class="pill <%= server.https ? 'ok' : 'warn' %>"><%= server.https ? 'yes' : 'no: check TRUST_PROXY' %></span></div>
+    <div class="ctrl-row small"><span class="muted">Your IP as seen by the app</span><b><%= server.ip %></b></div>
+    <p class="dim xs m-0">If the IP shown is not your real public IP, adjust <code>TRUST_PROXY</code> (number of proxies, currently <%= server.trustProxy %>) so login throttling counts visitors correctly.</p>
+  </div>
 </div>
 <%- include('_close') %>

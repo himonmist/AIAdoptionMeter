@@ -33,7 +33,17 @@ function extFor(name, mime) {
 }
 
 const blobEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
-const mode = () => (blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local');
+/**
+ * blob  - Vercel Blob (used by every deployment that shares the production database, e.g. Vercel + Hostinger)
+ * local - files on this server's disk (local development, or STORAGE=local for a single-server install)
+ * none  - uploads disabled: a production database without a Blob token, so files would not be visible
+ *         to other deployments using the same database
+ */
+const mode = () => {
+  if (blobEnabled()) return 'blob';
+  if (process.env.STORAGE === 'local') return 'local';
+  return process.env.VERCEL || process.env.DATABASE_URL ? 'none' : 'local';
+};
 
 /** Pathname for a new upload: materials/<random>/<safe-name>.<ext> */
 function newPathname(filename, mime) {
