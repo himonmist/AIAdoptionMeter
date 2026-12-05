@@ -36,7 +36,7 @@ function getTransporter() {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Send (or, without SMTP, log to the outbox) an email. Always records it in the `emails` table. */
-async function sendMail({ to, subject, html, assessmentId = null }) {
+async function sendMail({ to, subject, html, assessmentId = null, attachments = undefined }) {
   const t = getTransporter();
   let status = 'logged';
   let error = t ? null : smtpProblem();
@@ -47,6 +47,7 @@ async function sendMail({ to, subject, html, assessmentId = null }) {
         to,
         subject,
         html,
+        attachments,
       });
       status = 'sent';
     } catch (e) {

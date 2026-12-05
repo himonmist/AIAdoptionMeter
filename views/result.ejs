@@ -121,6 +121,13 @@
     </ul>
   </details>
 
+  <% if (cert) { %>
+  <div class="card course-strip cert-strip mt-3 no-print">
+    <div class="cs-icon">🎓</div>
+    <div class="grow"><b>Congratulations! Your certificate is ready.</b><div class="muted small"><%= cert.email_status === 'sent' ? 'It has also been emailed to ' + person.email + '.' : 'Certificate ID ' + cert.uid %></div></div>
+    <a href="/certificates/<%= cert.uid %>.pdf" class="btn btn-primary">⬇️ Download certificate</a>
+  </div>
+  <% } %>
   <% if (courseTotal) { %>
   <div class="card course-strip mt-3 no-print">
     <div class="cs-icon">📚</div>

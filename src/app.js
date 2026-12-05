@@ -66,6 +66,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
+// Certificate templates and signatures carry small images (data URLs) in the form.
+app.use('/admin/certificates', express.urlencoded({ extended: true, limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(
   cookieSession({
@@ -148,6 +150,7 @@ app.get('/healthz', async (req, res) => {
 app.use(require('../routes/public'));
 app.use(require('../routes/participant'));
 app.use(require('../routes/learn'));
+app.use(require('../routes/certificates'));
 app.use('/admin', require('../routes/admin'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Page not found', message: 'The page you are looking for does not exist.' }));

@@ -1,0 +1,18 @@
+<%# Image picker: file -> resized PNG data URL (cert-admin.js), or import by link, or remove. Locals: name, label, hint, value, error %>
+<div class="field img-field <%= error ? 'has-err' : '' %>" data-img-field="<%= name %>">
+  <label><%= label %></label>
+  <div class="img-box">
+    <div class="img-preview <%= value ? '' : 'empty' %>"><% if (value) { %><img src="<%= value %>" alt=""><% } else { %><span class="dim small">No image</span><% } %></div>
+    <div class="grow">
+      <input type="file" accept="image/png,image/jpeg" data-img-file>
+      <input type="hidden" name="<%= name %>" data-img-data>
+      <details class="mt-1"><summary class="small muted">…or import from a link (QR Certificate app)</summary>
+        <input type="url" name="<%= name %>_url" class="mt-1" placeholder="https://….public.blob.vercel-storage.com/signatures/…png">
+        <div class="hint">In the QR Certificate admin, right-click the image → <b>Copy image address</b>, then paste it here.</div>
+      </details>
+      <% if (value) { %><label class="small mt-1 inline-check"><input type="checkbox" name="<%= name %>_remove" value="1"> Remove this image</label><% } %>
+      <% if (hint) { %><div class="hint"><%= hint %></div><% } %>
+      <% if (error) { %><div class="err"><%= error %></div><% } %>
+    </div>
+  </div>
+</div>

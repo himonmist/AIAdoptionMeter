@@ -154,6 +154,46 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   passed INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS cert_signatories (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT 'Chief Trainer',
+  signature TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS cert_templates (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  design TEXT NOT NULL DEFAULT 'classic',
+  issued_by TEXT,
+  organized_by TEXT,
+  logo TEXT,
+  organizer_logo TEXT,
+  signatory_id INTEGER REFERENCES cert_signatories(id) ON DELETE SET NULL,
+  id_prefix TEXT NOT NULL DEFAULT 'ALM',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS certificates (
+  id SERIAL PRIMARY KEY,
+  uid TEXT NOT NULL UNIQUE,
+  training_id INTEGER NOT NULL REFERENCES trainings(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  template_id INTEGER REFERENCES cert_templates(id) ON DELETE SET NULL,
+  snapshot TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  revoke_reason TEXT,
+  source TEXT NOT NULL DEFAULT 'auto',
+  issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  emailed_at TIMESTAMPTZ,
+  email_status TEXT,
+  email_error TEXT,
+  UNIQUE(training_id, user_id)
+);
+ALTER TABLE trainings ADD COLUMN IF NOT EXISTS cert_template_id INTEGER REFERENCES cert_templates(id) ON DELETE SET NULL;
+ALTER TABLE trainings ADD COLUMN IF NOT EXISTS cert_auto INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'self';
+CREATE INDEX IF NOT EXISTS idx_certs_training ON certificates(training_id);
+CREATE INDEX IF NOT EXISTS idx_certs_user ON certificates(user_id);
 CREATE INDEX IF NOT EXISTS idx_materials_training ON materials(training_id);
 CREATE INDEX IF NOT EXISTS idx_quizzes_training ON quizzes(training_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_quiz ON quiz_attempts(quiz_id, user_id);

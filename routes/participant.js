@@ -8,6 +8,7 @@ const { parseRow, globalPercentile, batchPercentile } = require('../src/stats');
 const { sendResultEmail } = require('../src/mailer');
 const { curriculum } = require('../src/course');
 
+const { autoIssueAfterPost, certificatesForUser } = require('../src/certificates');
 const router = express.Router();
 
 router.get('/me', requireUser, async (req, res) => {
@@ -18,12 +19,14 @@ router.get('/me', requireUser, async (req, res) => {
     uid
   );
   const done = await all('SELECT id, training_id, phase, score, level, completed_at FROM assessments WHERE user_id = ?', uid);
+  const certs = await certificatesForUser(uid);
   const enrollments = [];
   for (const t of rows) {
     const a = done.filter((x) => x.training_id === t.id);
     const c = t.status === 'draft' ? null : await curriculum(t.id, { userId: uid });
     enrollments.push({
       ...t, pre: a.find((x) => x.phase === 'pre') || null, post: a.find((x) => x.phase === 'post') || null,
+      cert: certs.find((c) => c.training_id === t.id && c.status === 'active') || null,
       course: c && c.total ? { total: c.total, completed: c.completed, pct: c.pct, lessons: c.flat.filter((i) => i.type === 'material').length, quizzes: c.flat.filter((i) => i.type === 'quiz').length } : null,
     });
   }
@@ -132,13 +135,18 @@ router.post('/assess/:tid/:phase', requireUser, async (req, res) => {
     trainingId: t.id, ip: req.ip,
   });
   const base = util.baseUrl(req);
-  // Serverless-safe: send the result email before responding (bounded by a timeout).
-  try {
-    const r = await Promise.race([sendResultEmail(id, base), new Promise((resolve) => setTimeout(() => resolve(null), 9000))]);
-    await logActivity({ actorType: 'system', action: 'email_result', detail: `${r ? r.status : 'timeout'} → ${res.locals.user.email}${r && r.error ? ` (${r.error.slice(0, 160)})` : ''}`, trainingId: t.id });
-  } catch (e) {
-    console.error('result email error', e);
-  }
+  // Serverless-safe: send the result email (and, after the post-assessment, issue + email the
+  // certificate) before responding, in parallel and bounded by timeouts.
+  const resultMail = (async () => {
+    try {
+      const r = await Promise.race([sendResultEmail(id, base), new Promise((resolve) => setTimeout(() => resolve(null), 9000))]);
+      await logActivity({ actorType: 'system', action: 'email_result', detail: `${r ? r.status : 'timeout'} → ${res.locals.user.email}${r && r.error ? ` (${r.error.slice(0, 160)})` : ''}`, trainingId: t.id });
+    } catch (e) {
+      console.error('result email error', e);
+    }
+  })();
+  const certificate = phase === 'post' ? autoIssueAfterPost(t.id, uid, base) : null;
+  await Promise.all([resultMail, certificate]);
   res.redirect(`/result/${id}?new=1`);
 });
 
@@ -161,8 +169,9 @@ router.get('/result/:id', async (req, res) => {
   const batch = await batchPercentile(a.score, a.training_id, a.phase);
   const own = res.locals.user && res.locals.user.id === a.user_id;
   const courseTotal = a.phase === 'pre' && own && t.status !== 'draft' ? (await curriculum(a.training_id)).total : 0;
+  const cert = a.phase === 'post' ? await one("SELECT uid, email_status FROM certificates WHERE user_id = ? AND training_id = ? AND status = 'active'", a.user_id, a.training_id) : null;
   res.render('result', {
-    courseTotal,
+    courseTotal, cert,
     title: `My AI Literacy Score: ${a.score}/100`,
     a, t, pre, post, person, global, batch,
     recs: recommendations(a.dimensions, 3),

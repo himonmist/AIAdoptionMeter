@@ -1,0 +1,94 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="/admin/certificates" class="muted small">← Certificates</a>
+    <h1 class="mt-1"><%= t.title %></h1>
+    <div class="muted small">📅 <%= util.fmtRange(t.start_date, t.end_date) %> · <a href="/admin/trainings/<%= t.id %>">Training dashboard →</a></div>
+  </div>
+  <% if (t.cert_template_id) { %><div class="flex wrap"><a href="/admin/certificates/templates/<%= t.cert_template_id %>/preview.pdf?tid=<%= t.id %>" target="_blank" class="btn btn-ghost btn-sm">👁️ Preview certificate</a></div><% } %>
+</div>
+
+<form method="post" action="/admin/certificates/t/<%= t.id %>/settings" class="card mb-3">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="flex wrap" style="gap:1rem;align-items:flex-end">
+    <div class="field grow mb-0"><label>Certificate template</label>
+      <select name="cert_template_id">
+        <option value="">— No certificates for this training —</option>
+        <% templates.forEach(tp => { %><option value="<%= tp.id %>" <%= t.cert_template_id === tp.id ? 'selected' : '' %>><%= tp.name %> (<%= tp.design === 'logo_left' ? 'Logo left' : 'Classic' %>)</option><% }) %>
+      </select>
+      <% if (!templates.length) { %><div class="hint"><a href="/admin/certificates/templates/new">Create a template first →</a></div><% } %>
+    </div>
+    <label class="inline-check mb-1"><input type="checkbox" name="cert_auto" value="1" <%= t.cert_auto ? 'checked' : '' %>> Issue &amp; email automatically when a participant submits the post-assessment</label>
+    <button class="btn btn-primary btn-sm mb-1">Save</button>
+  </div>
+</form>
+
+<div class="card mb-3">
+  <div class="flex between wrap">
+    <div><b>Participants</b> <span class="dim small">· <%= people.filter(p => p.uid && p.cert_status === 'active').length %> of <%= people.length %> have a certificate</span></div>
+    <% if (t.cert_template_id && eligible.length) { %>
+      <button type="button" class="btn btn-primary btn-sm" id="bulk-issue" data-tid="<%= t.id %>" data-ids="<%= eligible.join(',') %>">🎓 Issue &amp; email to <%= eligible.length %> who completed the post-assessment</button>
+    <% } %>
+  </div>
+  <div id="bulk-progress" class="mt-2" hidden><div class="progress" style="height:10px"><div class="progress-bar" style="width:0%"></div></div><div class="dim small mt-1" id="bulk-text"></div></div>
+  <% if (!people.length) { %>
+    <p class="muted small mt-2">No participants yet. People who register appear here, or add someone below.</p>
+  <% } else { %>
+  <div class="table-wrap mt-2">
+    <table class="t">
+      <thead><tr><th>Participant</th><th>Pre</th><th>Post</th><th>Certificate</th><th>Actions</th></tr></thead>
+      <tbody>
+      <% people.forEach(p => { const has = p.uid && p.cert_status === 'active'; %>
+        <tr>
+          <td><b><%= p.name %></b><% if (p.source === 'admin') { %> <span class="pill xs">added by admin</span><% } %><div class="dim xs"><%= p.email %><%= p.organization ? ' · ' + p.organization : '' %></div></td>
+          <td><%= p.pre !== null ? p.pre : '—' %></td>
+          <td><%= p.post !== null ? p.post : '—' %></td>
+          <td class="small">
+            <% if (p.uid) { %>
+              <a href="/verify/<%= p.uid %>" target="_blank" class="mono"><%= p.uid %></a>
+              <div class="dim xs">
+                <% if (p.cert_status !== 'active') { %><span class="down">revoked</span> · <% } %>
+                <%= p.cert_source === 'admin' ? 'issued by admin' : 'automatic' %> ·
+                <% if (p.email_status === 'sent') { %>✅ emailed <%= util.fmtDate(p.emailed_at) %><% } else if (p.email_status) { %><span class="down" title="<%= p.email_error || '' %>">✉️ not sent<%= p.email_status === 'failed' ? ' (failed)' : '' %></span><% } else { %>not emailed<% } %>
+              </div>
+            <% } else { %><span class="dim">—</span><% } %>
+          </td>
+          <td>
+            <div class="flex wrap" style="gap:.35rem">
+            <% if (!has) { %>
+              <form method="post" action="/admin/certificates/t/<%= t.id %>/issue"<% if (p.post === null) { %> data-confirm="<%= p.name %> has not completed the post-assessment. Issue the certificate anyway?"<% } %>>
+                <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="user_id" value="<%= p.id %>"><input type="hidden" name="email" value="1">
+                <button class="btn btn-<%= p.post !== null ? 'primary' : 'ghost' %> btn-sm" <%= t.cert_template_id ? '' : 'disabled' %>><%= p.uid ? '♻️ Restore & email' : '🎓 Issue & email' %></button>
+              </form>
+            <% } else { %>
+              <a href="/certificates/<%= p.uid %>.pdf?view=1" target="_blank" class="btn btn-ghost btn-sm">PDF</a>
+              <form method="post" action="/admin/certificates/c/<%= p.uid %>/email"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm">✉️ <%= p.email_status === 'sent' ? 'Resend' : 'Email' %></button></form>
+              <form method="post" action="/admin/certificates/c/<%= p.uid %>/regenerate" data-confirm="Update this certificate with the participant’s current name and the training’s current title/dates? The certificate ID stays the same."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" title="Use current name/title/dates">♻️</button></form>
+              <form method="post" action="/admin/certificates/c/<%= p.uid %>/revoke" data-confirm="Revoke certificate <%= p.uid %>? Its verification page will show it as revoked."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" title="Revoke">⛔</button></form>
+            <% } %>
+            </div>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<form method="post" action="/admin/certificates/t/<%= t.id %>/add" class="card" id="add">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <b>➕ Add a participant manually</b>
+  <p class="muted small">For someone who could not register. They are added to this training without taking the assessments. If they want to log in later, they can use “Forgot password” with this email.</p>
+  <div class="grid g2">
+    <div class="field"><label>Full name <span class="opt">(as on the certificate)</span></label><input type="text" name="name" required maxlength="120"></div>
+    <div class="field"><label>Email</label><input type="email" name="email" required maxlength="160"></div>
+    <div class="field"><label>Phone <span class="opt">(optional)</span></label><input type="text" name="phone" maxlength="40"></div>
+    <div class="field"><label>Organisation <span class="opt">(optional)</span></label><input type="text" name="organization" maxlength="160"></div>
+    <div class="field"><label>Designation <span class="opt">(optional)</span></label><input type="text" name="designation" maxlength="120"></div>
+  </div>
+  <label class="inline-check mb-2"><input type="checkbox" name="issue_now" value="1" <%= t.cert_template_id ? 'checked' : 'disabled' %>> Issue the certificate now and email it to them</label>
+  <div><button class="btn btn-primary">Add participant</button></div>
+</form>
+<script src="/js/cert-admin.js?v=1"></script>
+<%- include('_close') %>

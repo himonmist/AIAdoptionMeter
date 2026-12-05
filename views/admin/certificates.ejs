@@ -1,0 +1,92 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <h1>🎓 Certificates</h1>
+    <div class="muted small">Certificates are issued automatically when a participant submits the post-assessment (for trainings with a template selected), and emailed to them as a PDF with a QR verification code.</div>
+  </div>
+  <div class="flex wrap">
+    <a href="/verify" target="_blank" class="btn btn-ghost btn-sm">🔎 Verification page</a>
+    <a href="/admin/certificates/templates/new" class="btn btn-primary btn-sm">➕ New template</a>
+  </div>
+</div>
+
+<% if (!signatories.length || !templates.length) { %>
+<div class="card glow mb-3">
+  <b>Get started in 3 steps</b>
+  <ol class="small mt-1 mb-0">
+    <li class="<%= signatories.length ? 'dim' : '' %>"><a href="/admin/certificates/signatories/new">Add the trainer signature</a> <%= signatories.length ? '✓' : '' %></li>
+    <li class="<%= templates.length ? 'dim' : '' %>"><a href="/admin/certificates/templates/new">Create a certificate template</a> (choose a design, logos and signature) <%= templates.length ? '✓' : '' %></li>
+    <li>Open a training below and select the template. Certificates are then issued after each post-assessment.</li>
+  </ol>
+</div>
+<% } %>
+
+<div class="grid g2 mb-3">
+  <div class="card">
+    <div class="flex between"><b>Templates</b><a href="/admin/certificates/templates/new" class="small">➕ New</a></div>
+    <% if (!templates.length) { %><p class="muted small mt-1">No templates yet.</p><% } %>
+    <ul class="plain-list mt-1">
+      <% templates.forEach(tp => { %>
+        <li class="flex between">
+          <span><a href="/admin/certificates/templates/<%= tp.id %>"><b><%= tp.name %></b></a>
+            <div class="dim xs"><%= tp.design === 'logo_left' ? 'Logo left' : 'Classic' %> · <%= tp.signatory_name || 'no signature' %> · used by <%= tp.trainings %> training<%= tp.trainings === 1 ? '' : 's' %></div></span>
+          <a href="/admin/certificates/templates/<%= tp.id %>/preview.pdf" target="_blank" class="btn btn-ghost btn-sm">Preview</a>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="flex between"><b>Trainer signatures</b><a href="/admin/certificates/signatories/new" class="small">➕ Add</a></div>
+    <% if (!signatories.length) { %><p class="muted small mt-1">No signatures yet.</p><% } %>
+    <ul class="plain-list mt-1">
+      <% signatories.forEach(s => { %>
+        <li class="flex between">
+          <span><a href="/admin/certificates/signatories/<%= s.id %>"><b><%= s.name %></b></a><div class="dim xs"><%= s.title %></div></span>
+          <span class="sig-thumb"><% if (s.signature) { %><img src="<%= s.signature %>" alt="Signature of <%= s.name %>"><% } else { %><span class="dim xs">no image</span><% } %></span>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="flex between"><b>Trainings</b><span class="dim small"><%= total %> active certificate<%= total === 1 ? '' : 's' %> issued</span></div>
+  <div class="table-wrap mt-1">
+    <table class="t">
+      <thead><tr><th>Training</th><th>Template</th><th>Automatic</th><th>Issued</th><th></th></tr></thead>
+      <tbody>
+      <% trainings.forEach(t => { %>
+        <tr>
+          <td><b><%= t.title %></b><div class="dim xs"><%= util.fmtRange(t.start_date, t.end_date) %></div></td>
+          <td class="small"><%= t.template_name || '—' %></td>
+          <td><% if (!t.cert_template_id) { %><span class="pill">off</span><% } else { %><span class="pill <%= t.cert_auto ? 'ok' : '' %>"><%= t.cert_auto ? 'after post-assessment' : 'manual only' %></span><% } %></td>
+          <td><b><%= t.issued %></b> <span class="dim small">/ <%= t.enrolled %></span></td>
+          <td><a href="/admin/certificates/t/<%= t.id %>" class="btn btn-ghost btn-sm">Manage →</a></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (recent.length) { %>
+<div class="card">
+  <b>Recently issued</b>
+  <div class="table-wrap mt-1">
+    <table class="t">
+      <thead><tr><th>Certificate</th><th>Participant</th><th>Training</th><th>Email</th></tr></thead>
+      <tbody>
+      <% recent.forEach(c => { %>
+        <tr>
+          <td><a href="/verify/<%= c.uid %>" target="_blank" class="mono small"><%= c.uid %></a><div class="dim xs"><%= util.fmtDate(c.issued_at) %> · <%= c.source === 'admin' ? 'by admin' : 'automatic' %><%= c.status !== 'active' ? ' · ' + c.status : '' %></div></td>
+          <td class="small"><b><%= c.name %></b><div class="dim"><%= c.email %></div></td>
+          <td class="small"><a href="/admin/certificates/t/<%= c.training_id %>"><%= c.title %></a></td>
+          <td><span class="pill <%= c.email_status === 'sent' ? 'ok' : c.email_status === 'failed' ? 'bad' : '' %>"><%= c.email_status === 'sent' ? 'sent' : c.email_status === 'failed' ? 'failed' : 'not sent' %></span></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+<%- include('_close') %>

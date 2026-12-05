@@ -1,0 +1,37 @@
+<%- include('partials/head') %>
+<div class="narrow page">
+  <div class="center mt-3">
+    <div style="font-size:2.6rem">🎓</div>
+    <h1 style="font-size:2rem;margin:.3rem 0">Certificate verification</h1>
+    <p class="muted">Check that an AI Literacy Meter certificate is genuine.</p>
+  </div>
+  <% if (state === 'valid' || state === 'revoked') { %>
+    <div class="card mt-3 verify-card <%= state %>">
+      <div class="verify-badge"><%= state === 'valid' ? '✅ Valid certificate' : '⛔ This certificate has been revoked' %></div>
+      <% if (state === 'revoked' && cert.revoke_reason) { %><p class="muted small">Reason: <%= cert.revoke_reason %></p><% } %>
+      <dl class="verify-dl">
+        <dt>Awarded to</dt><dd><b style="font-size:1.25rem"><%= snap.participant_name %></b></dd>
+        <dt>Training</dt><dd><%= snap.program_title %></dd>
+        <dt>Training date</dt><dd><%= snap.training_date %><%= snap.location ? ' · ' + snap.location : '' %></dd>
+        <% if (snap.organized_by) { %><dt>Organized by</dt><dd><%= snap.organized_by %></dd><% } %>
+        <dt>Issued by</dt><dd><%= snap.issued_by %></dd>
+        <% if (snap.trainer_name) { %><dt><%= snap.trainer_title || 'Trainer' %></dt><dd><%= snap.trainer_name %></dd><% } %>
+        <dt>Certificate ID</dt><dd class="mono"><%= cert.uid %></dd>
+        <dt>Issued on</dt><dd><%= util.fmtDate(cert.issued_at) %></dd>
+      </dl>
+    </div>
+  <% } else if (state === 'missing') { %>
+    <div class="card mt-3 verify-card revoked">
+      <div class="verify-badge">❌ No certificate found</div>
+      <p class="muted">No certificate with the ID <b class="mono"><%= id %></b> exists. Check the ID on the certificate and try again.</p>
+    </div>
+  <% } %>
+  <form method="get" action="/verify" class="card mt-3">
+    <label for="vid"><b>Certificate ID</b></label>
+    <div class="flex mt-1" style="gap:.5rem">
+      <input type="text" id="vid" name="id" value="<%= id %>" placeholder="e.g. ALM-2026-T3-000001" required class="grow" autocomplete="off">
+      <button class="btn btn-primary">Verify</button>
+    </div>
+  </form>
+</div>
+<%- include('partials/foot') %>

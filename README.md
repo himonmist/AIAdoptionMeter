@@ -106,3 +106,12 @@ Results are sent through SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS
   - Changing a password signs out every other session.
   - Redirect targets are restricted to same-site paths.
 - **Tests:** `npm test` runs `test/security.test.js`, which attacks each of these protections over HTTP.
+
+## Certificates
+
+Admin → **🎓 Certificates**:
+1. **Add a trainer signature** (upload a PNG/JPG, or paste the image link from the QR Certificate app).
+2. **Create a template**: choose the *Classic* (QR Certificate) or *Logo left* (LV QR Certificate) design, the "Issued by"/"Organized by" names and logos, the signature and the certificate ID prefix. Use **Preview PDF** to check it.
+3. Open a training → **🎓 Certificates**, select the template and keep *Issue & email automatically* on.
+
+When a participant submits the post-assessment, their certificate (A4 PDF with a QR code) is issued and emailed to them, and appears on their dashboard. The admin can also issue/email certificates in bulk, revoke or update them, and **add participants who could not register** (then issue their certificate directly). Anyone can check a certificate at `/verify/<certificate ID>` (the QR code opens this page).

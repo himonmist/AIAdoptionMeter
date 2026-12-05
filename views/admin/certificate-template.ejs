@@ -1,0 +1,66 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="/admin/certificates" class="muted small">← Certificates</a>
+    <h1 class="mt-1"><%= tpl.id ? tpl.name : 'New certificate template' %></h1>
+    <div class="muted small">Designs from the QR Certificate platform. Names, training title, date and venue are filled in automatically for each participant.</div>
+  </div>
+  <% if (tpl.id) { %><div class="flex wrap"><a href="/admin/certificates/templates/<%= tpl.id %>/preview.pdf" target="_blank" class="btn btn-ghost btn-sm">👁️ Preview PDF</a></div><% } %>
+</div>
+<form method="post" action="/admin/certificates/templates<%= tpl.id ? '/' + tpl.id : '' %>" class="card">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="field <%= errors.name ? 'has-err' : '' %>"><label>Template name</label><input type="text" name="name" value="<%= tpl.name || '' %>" required maxlength="120" placeholder="e.g. NAPD – AI training certificate"><% if (errors.name) { %><div class="err"><%= errors.name %></div><% } %></div>
+
+  <label class="lbl">Design</label>
+  <div class="design-pick mb-3">
+    <% Object.entries(DESIGNS).forEach(([key, d]) => { %>
+      <label class="design-opt">
+        <input type="radio" name="design" value="<%= key %>" <%= (tpl.design || 'classic') === key ? 'checked' : '' %>>
+        <span>
+          <span class="cert-thumb">
+            <span class="ct-title">CERTIFICATE <i>of</i> PARTICIPATION</span>
+            <span class="ct-name">Participant Name</span>
+            <span class="ct-line"></span><span class="ct-line short"></span>
+            <span class="ct-qr"></span>
+            <span class="ct-foot <%= key %>">
+              <% if (key === 'logo_left') { %><span class="ct-zone"><small>Organized by</small><b>LOGO</b></span><span class="ct-zone sig"><em>~signature~</em><small>Chief Trainer</small></span><span class="ct-zone"><small>Issued by</small><b>LOGO</b></span>
+              <% } else { %><span class="ct-zone sig"><em>~signature~</em><small>Chief Trainer</small></span><span class="ct-zone"><small>Supported by</small><b>LOGO</b></span><% } %>
+            </span>
+          </span>
+          <b class="mt-1"><%= key === 'logo_left' ? 'Logo left (LV QR Certificate)' : 'Classic (QR Certificate)' %></b>
+          <span class="dim xs"><%= d.label %></span>
+        </span>
+      </label>
+    <% }) %>
+  </div>
+
+  <div class="grid g2">
+    <div class="field"><label>Issued by / Supported by <span class="opt">(name, shown when there is no logo)</span></label><input type="text" name="issued_by" value="<%= tpl.issued_by || '' %>" maxlength="160" placeholder="AI Literacy Meter"></div>
+    <div class="field"><label>Organized by <span class="opt">(blank = the training’s organiser)</span></label><input type="text" name="organized_by" value="<%= tpl.organized_by || '' %>" maxlength="160" placeholder="e.g. NAPD & ADB"></div>
+  </div>
+  <div class="grid g2">
+    <%- include('_image-field', { name: 'logo', label: 'Issued by / Supported by logo (right side)', hint: 'Optional. Without a logo the name above is printed.', value: tpl.logo, error: errors.logo }) %>
+    <%- include('_image-field', { name: 'organizer_logo', label: 'Organized by logo (left side, “Logo left” design only)', hint: 'Optional. White backgrounds are made transparent automatically.', value: tpl.organizer_logo, error: errors.organizer_logo }) %>
+  </div>
+  <div class="grid g2">
+    <div class="field"><label>Trainer signature</label>
+      <select name="signatory_id">
+        <option value="">— No signature —</option>
+        <% signatories.forEach(s => { %><option value="<%= s.id %>" <%= Number(tpl.signatory_id) === s.id ? 'selected' : '' %>><%= s.name %> (<%= s.title %>)</option><% }) %>
+      </select>
+      <div class="hint"><a href="/admin/certificates/signatories/new">➕ Add a trainer signature</a></div>
+    </div>
+    <div class="field"><label>Certificate ID prefix</label><input type="text" name="id_prefix" value="<%= tpl.id_prefix || 'ALM' %>" maxlength="10" pattern="[A-Za-z0-9]{1,10}" placeholder="ALM"><div class="hint">IDs look like <span class="mono"><%= (tpl.id_prefix || 'ALM').toUpperCase() %>-2026-T12-000001</span></div></div>
+  </div>
+  <div class="flex between wrap">
+    <button class="btn btn-primary">💾 Save template</button>
+    <a href="/admin/certificates" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+<% if (tpl.id) { %>
+<form method="post" action="/admin/certificates/templates/<%= tpl.id %>/delete" class="mt-2" data-confirm="Delete this certificate template?">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link-btn small dim">🗑️ Delete template</button>
+</form>
+<% } %>
+<script src="/js/cert-admin.js?v=1"></script>
+<%- include('_close') %>

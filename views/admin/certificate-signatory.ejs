@@ -1,0 +1,25 @@
+<%- include('_open') %>
+<div class="page-head">
+  <div>
+    <a href="/admin/certificates" class="muted small">← Certificates</a>
+    <h1 class="mt-1"><%= s.id ? 'Edit trainer signature' : 'Add trainer signature' %></h1>
+    <div class="muted small">The name, role and signature printed in the signature area of the certificate.</div>
+  </div>
+</div>
+<form method="post" action="/admin/certificates/signatories<%= s.id ? '/' + s.id : '' %>" class="card narrow-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="field <%= errors.name ? 'has-err' : '' %>"><label>Trainer name</label><input type="text" name="name" value="<%= s.name || '' %>" required maxlength="120" placeholder="e.g. MD Hasan Mahfuz"><% if (errors.name) { %><div class="err"><%= errors.name %></div><% } %></div>
+  <div class="field"><label>Role shown above the name</label><input type="text" name="title" value="<%= s.title || 'Chief Trainer' %>" maxlength="80" placeholder="Chief Trainer"></div>
+  <%- include('_image-field', { name: 'signature', label: 'Signature image', hint: 'A PNG with a transparent or white background works best. It is resized automatically.', value: s.signature, error: errors.signature }) %>
+  <div class="flex between wrap">
+    <button class="btn btn-primary">💾 Save signature</button>
+    <a href="/admin/certificates" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+<% if (s.id) { %>
+<form method="post" action="/admin/certificates/signatories/<%= s.id %>/delete" class="mt-2" data-confirm="Delete this trainer signature? Templates using it will print no signature.">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link-btn small dim">🗑️ Delete this signature</button>
+</form>
+<% } %>
+<script src="/js/cert-admin.js?v=1"></script>
+<%- include('_close') %>

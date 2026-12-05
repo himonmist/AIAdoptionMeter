@@ -30,6 +30,14 @@
         </div>
         <% if (gain !== null) { %><span class="pill <%= gain >= 0 ? 'ok' : 'bad' %>" style="font-size:.95rem">Improvement: <%= gain >= 0 ? '+' : '' %><%= gain %> points</span><% } %>
       </div>
+      <% if (t.cert) { %>
+        <div class="course-strip cert-strip">
+          <div class="cs-icon">🎓</div>
+          <div class="grow"><b>Your certificate is ready</b><div class="muted small">Certificate ID <span class="mono"><%= t.cert.uid %></span> · issued <%= util.fmtDate(t.cert.issued_at) %></div></div>
+          <a href="/certificates/<%= t.cert.uid %>.pdf" class="btn btn-primary btn-sm">⬇️ Download PDF</a>
+          <a href="/verify/<%= t.cert.uid %>" class="btn btn-ghost btn-sm">Verify</a>
+        </div>
+      <% } %>
       <% if (t.course) { const c = t.course; %>
         <div class="course-strip <%= t.pre ? '' : 'locked' %>">
           <div class="cs-icon"><%= t.pre ? '📚' : '🔒' %></div>
